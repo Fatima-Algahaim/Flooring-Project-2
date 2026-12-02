@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Anna's Flooring</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <nav>
+        <h2>Anna's Flooring</h2>
+        <div>
+            <a href="index.html">Home</a>
+            <a href="register.html">Register</a>
+        </div>
+    </nav>
+
+    <div class="form-container">
+        <h1>Welcome Back</h1>
+        <p>Log in to manage your flooring projects.</p>
+
+        <form id="loginForm">
+
+            <label>Email</label>
+            <input type="email" id="email" required>
+
+            <label>Password</label>
+            <input type="password" id="password" required>
+
+            <button type="submit" class="btn">Login</button>
+
+        </form>
+
+        <p id="message"></p>
+
+        <p>Don't have an account?
+            <a href="register.html">Register</a>
+        </p>
+    </div>
+
+    <script>
+        document.getElementById('loginForm')
+            .addEventListener('submit', async (e) => {
+
+            e.preventDefault();
+
+            const data = {
+                email: document.getElementById('email').value,
+                password: document.getElementById('password').value
+            };
+
+            try {
+                const response = await fetch('/api/clients/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+
+                document.getElementById('message').textContent =
+                    result.message;
+
+                if (response.ok) {
+                    window.location.href = 'client.html';
+                }
+
+            } catch (error) {
+                document.getElementById('message').textContent =
+                    'Something went wrong.';
+            }
+        });
+    </script>
+
+</body>
+</html>

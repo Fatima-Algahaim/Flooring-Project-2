@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <nav>
+        <h2>Anna's Flooring</h2>
+        <button class="btn" onclick="logout()">Logout</button>
+    </nav>
+
+    <section class="hero">
+        <h1 id="welcome">Welcome!</h1>
+        <p>Manage your flooring projects in one place.</p>
+    </section>
+
+    <section class="services">
+        <h2>My Dashboard</h2>
+
+        <div class="cards">
+            <div class="card">
+                <h3>New Project</h3>
+                <p>Submit a flooring request.</p>
+                <a class="btn" href="request.html">Get Started</a>
+            </div>
+
+            <div class="card">
+                <h3>My Quotes</h3>
+                <p>View and negotiate your quotes.</p>
+                <a class="btn" href="quotes.html">View Quotes</a>
+            </div>
+
+            <div class="card">
+                <h3>My Orders</h3>
+                <p>Track your flooring installations.</p>
+                <a class="btn" href="orders.html">View Orders</a>
+            </div>
+
+            <div class="card">
+                <h3>My Bills</h3>
+                <p>View, pay or dispute bills.</p>
+                <a class="btn" href="bills.html">View Bills</a>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        async function loadAccount() {
+            const response = await fetch('/api/clients/me');
+
+            if (!response.ok) {
+                window.location.href = 'login.html';
+                return;
+            }
+
+            const client = await response.json();
+
+            document.getElementById('welcome').textContent =
+                'Welcome, ' + client.first_name + '!';
+        }
+
+        async function logout() {
+            const response = await fetch('/api/clients/logout', {
+                method: 'POST'
+            });
+
+            if (response.ok) {
+                window.location.href = 'login.html';
+            }
+        }
+
+        loadAccount();
+    </script>
+
+</body>
+</html>

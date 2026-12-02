@@ -2,13 +2,27 @@ require('dotenv').config();
 
 const express = require('express');
 const cors = require('cors');
+const session = require('express-session');
 const db = require('./dbService');
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
+
+app.use(session({
+    secret: process.env.SESSION_SECRET,
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+        httpOnly: true,
+        sameSite: 'lax'
+    }
+}));
+
 app.use(express.static('public'));
+
+app.use('/api/clients', require('./routes/clients'));
 
 app.get('/test', async (req, res) => {
     try {
