@@ -22,25 +22,26 @@
 
         <form id="registerForm">
 
-            <label>First Name</label>
-            <input type="text" id="first_name" required>
+            <label for="first_name">First Name</label>
+            <input type="text" id="first_name" autocomplete="given-name" required>
 
-            <label>Last Name</label>
-            <input type="text" id="last_name" required>
+            <label for="last_name">Last Name</label>
+            <input type="text" id="last_name" autocomplete="family-name" required>
 
-            <label>Address</label>
-            <input type="text" id="address" required>
+            <label for="address">Address</label>
+            <input type="text" id="address" autocomplete="street-address" required>
 
-            <label>Phone Number</label>
-            <input type="tel" id="phone" required>
+            <label for="phone">Phone Number</label>
+            <input type="tel" id="phone" autocomplete="tel" required>
 
-            <label>Email</label>
-            <input type="email" id="email" required>
+            <label for="email">Email</label>
+            <input type="email" id="email" autocomplete="email" required>
 
-            <label>Password</label>
-            <input type="password" id="password" minlength="6" required>
+            <label for="password">Password</label>
+            <input type="password" id="password" autocomplete="new-password" minlength="6" aria-describedby="password-policy" required>
+            <p id="password-policy">Use at least 6 characters and at most 72 UTF-8 bytes.</p>
 
-            <label>Demo Credit Card (Last 4 Digits)</label>
+            <label for="card_last_four">Demo Credit Card (Last 4 Digits)</label>
             <input type="text" id="card_last_four"
                    maxlength="4" pattern="[0-9]{4}" required>
 
@@ -50,7 +51,7 @@
 
         </form>
 
-        <p id="message"></p>
+        <p id="message" role="status"></p>
 
         <p>Already have an account?
             <a href="login.html">Login</a>

@@ -1,0 +1,67 @@
+:root {
+    color-scheme: light;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: #24362b;
+    background: #f7f6ef;
+    --report-green: #173d2b;
+    --report-sage: #e9efe5;
+    --report-line: #d8e0d6;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-width: 0; }
+nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding: 1rem clamp(1rem, 5vw, 4rem);
+    background: var(--report-green);
+    color: white;
+}
+
+nav a { color: inherit; text-underline-offset: 0.2em; }
+.report-brand { font: 1.35rem Georgia, serif; text-decoration: none; }
+.services { max-width: 96rem; margin: auto; padding: 2rem clamp(1rem, 5vw, 4rem); }
+h1 { margin: 0 0 1.25rem; font: 400 clamp(1.9rem, 4vw, 2.6rem) Georgia, serif; color: var(--report-green); }
+
+.report-controls {
+    max-width: 43rem;
+    display: grid;
+    gap: 0.75rem;
+    padding: clamp(1rem, 3vw, 1.5rem);
+    background: #fff;
+    border: 1px solid var(--report-line);
+    border-radius: 0.75rem;
+    box-shadow: 0 3px 12px #173d2b0b;
+}
+.report-controls label { display: block; font-weight: 650; }
+.report-controls input, .report-controls select, .btn {
+    width: 100%;
+    min-width: 0;
+    min-height: 2.75rem;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid #b0bfb1;
+    border-radius: 0.45rem;
+    background: white;
+    color: inherit;
+    font: inherit;
+}
+#salePeriod, #access { display: grid; gap: 0.55rem; }
+#salePeriod { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; }
+.btn { background: var(--report-green); color: white; cursor: pointer; font-weight: 650; }
+.btn:disabled { opacity: 0.65; cursor: wait; }
+:focus-visible { outline: 2px solid #52805e; outline-offset: 3px; }
+
+#message { min-height: 1.4rem; margin: 1rem 0 0.75rem; }
+.report-table { overflow-x: auto; }
+.report-table table { width: 100%; border-collapse: collapse; background: white; text-align: left; }
+.report-table caption { text-align: left; margin-bottom: 0.6rem; color: var(--report-green); font-weight: 650; }
+.report-table td, .report-table th { padding: 0.75rem; border: 1px solid var(--report-line); vertical-align: top; }
+.report-table th { background: var(--report-sage); white-space: nowrap; }
+.report-table tr:nth-child(even) { background: #fafbf9; }
+@media (max-width: 31rem) {
+    #salePeriod { grid-template-columns: minmax(0, 1fr); }
+}

@@ -5,6 +5,8 @@ const multer = require('multer');
 const fs = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
+const { uploadDirectory, sendUpload } = require('../privateUploads');
+const { WorkflowError, id, transaction } = require('../workflowUtils');
 
 const upload = multer({
     storage: multer.memoryStorage(),
@@ -55,7 +57,7 @@ router.post('/', async (req, res) => {
         budget,
         notes,
         rooms
-    } = req.body;
+    } = req.body || {};
 
     if (!service_address || budget == null ||
         budget === '' ||
@@ -159,7 +161,7 @@ router.post('/', async (req, res) => {
             await connection.rollback();
         }
 
-        console.error(error);
+        console.error('Customer project submission failed', error.code || error.name);
 
         res.status(400).json({
             message: 'Unable to submit project request. Check your information.'
@@ -202,115 +204,74 @@ router.get('/', async (req, res) => {
 });
 
 
-router.post('/:id/photos', (req, res) => {
+const photoUpload = upload.array('photos', 5);
+
+router.post('/:id/photos', (req, res, next) => {
     if (!req.session.client_id) {
-        return res.status(401).json({
-            message: 'Please log in first.'
-        });
+        return res.status(401).json({ message: 'Please log in first.' });
     }
-
-    upload.array('photos', 5)(req, res, async (error) => {
-        if (error) {
-            return res.status(400).json({
-                message: 'Upload up to 5 JPG or PNG photos, 5 MB each.'
-            });
-        }
-
-        const request_id = req.params.id;
-        let connection;
-        const savedFiles = [];
-
-        try {
-            connection = await db.getConnection();
-            await connection.beginTransaction();
-
-            const [requests] = await connection.query(
-                `SELECT request_id FROM requests
-                 WHERE request_id = ? AND client_id = ?
-                 AND status = 'pending' FOR UPDATE`,
-                [request_id, req.session.client_id]
+    photoUpload(req, res, (error) => {
+        if (error) return res.status(400).json({ message: 'Upload up to 5 JPG or PNG photos, 5 MB each.' });
+        next();
+    });
+}, async (req, res) => {
+    const savedFiles = [];
+    try {
+        const requestId = id(req.params.id, 'request ID');
+        await transaction(async (connection) => {
+            const [[project]] = await connection.execute(
+                "SELECT request_id FROM requests WHERE request_id = ? AND client_id = ? AND status = 'pending' FOR UPDATE",
+                [requestId, req.session.client_id]
             );
+            if (!project) throw new WorkflowError(404, 'Project request not found or unavailable.');
 
-            if (requests.length === 0) {
-                throw new Error('Project request not found or unavailable.');
-            }
-
-            const [rows] = await connection.query(
-                `SELECT photo_number FROM photos
-                 WHERE request_id = ?`,
-                [request_id]
-            );
-
+            const [rows] = await connection.execute('SELECT photo_number FROM photos WHERE request_id = ?', [requestId]);
             const files = req.files || [];
-
             if (files.length === 0 || rows.length + files.length > 5) {
-                throw new Error('Maximum 5 photos per project.');
+                throw new WorkflowError(400, 'Choose at least one photo. A project can have up to 5 photos.');
             }
 
-            const folder = path.join(__dirname, '..', 'uploads');
-            await fs.mkdir(folder, { recursive: true });
-
+            await fs.mkdir(uploadDirectory, { recursive: true, mode: 0o700 });
             const used = new Set(rows.map(row => row.photo_number));
-
             for (const file of files) {
-                const png = file.buffer.subarray(0, 8)
-                    .equals(Buffer.from('89504e470d0a1a0a', 'hex'));
+                const png = file.buffer.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'));
+                const jpg = file.buffer.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex'));
+                if (!png && !jpg) throw new WorkflowError(400, 'Choose a valid JPG or PNG photo.');
 
-                const jpg = file.buffer.subarray(0, 3)
-                    .equals(Buffer.from('ffd8ff', 'hex'));
-
-                if (!png && !jpg) {
-                    throw new Error('Invalid image file.');
-                }
-
-                const extension = png ? '.png' : '.jpg';
-                const filename = crypto.randomUUID() + extension;
-                const fullPath = path.join(folder, filename);
-
-                await fs.writeFile(fullPath, file.buffer);
+                const filename = crypto.randomUUID() + (png ? '.png' : '.jpg');
+                const fullPath = path.join(uploadDirectory, filename);
+                const handle = await fs.open(fullPath, 'wx', 0o600);
                 savedFiles.push(fullPath);
+                try {
+                    await handle.writeFile(file.buffer);
+                } finally {
+                    await handle.close();
+                }
 
                 let number = 1;
-
-                while (used.has(number)) {
-                    number++;
-                }
-
+                while (used.has(number)) number++;
                 used.add(number);
-
-                await connection.query(
-                    `INSERT INTO photos
-                    (request_id, photo_path, photo_number)
-                    VALUES (?, ?, ?)`,
-                    [request_id, 'uploads/' + filename, number]
+                await connection.execute(
+                    'INSERT INTO photos (request_id, photo_path, photo_number) VALUES (?, ?, ?)',
+                    [requestId, 'uploads/' + filename, number]
                 );
             }
-
-            await connection.commit();
-
-            res.json({
-                message: 'Photos uploaded successfully!'
+        });
+    } catch (error) {
+        for (const file of savedFiles) {
+            await fs.unlink(file).catch((cleanupError) => {
+                if (cleanupError.code !== 'ENOENT') {
+                    console.error('Customer photo cleanup failed', cleanupError.code || cleanupError.name);
+                }
             });
-
-        } catch (error) {
-            if (connection) {
-                await connection.rollback();
-            }
-
-            for (const file of savedFiles) {
-                await fs.unlink(file).catch(() => {});
-            }
-
-            res.status(400).json({
-                message: error.message
-            });
-
-        } finally {
-            if (connection) {
-                connection.release();
-            }
         }
-    });
+        if (error instanceof WorkflowError) {
+            return res.status(error.status).json({ message: error.message });
+        }
+        console.error('Customer photo upload failed', error.code || error.name);
+        return res.status(500).json({ message: 'Unable to upload photos. Please try again.' });
+    }
+    res.json({ message: 'Photos uploaded successfully!' });
 });
 
 // get details for a single project
@@ -356,7 +317,7 @@ router.get('/:id', async (req, res) => {
         });
 
     } catch (error) {
-        console.error(error);
+        console.error('Customer project lookup failed', error.code || error.name);
 
         res.status(500).json({
             message: 'Unable to load project.'
@@ -384,16 +345,7 @@ router.get('/photos/:id/view', async (req, res) => {
             return res.status(404).send('Photo not found.');
         }
 
-        const folder = path.join(__dirname, '..', 'uploads');
-        const filename = path.basename(photos[0].photo_path);
-
-        res.sendFile(filename, {
-            root: folder,
-            headers: {
-                'X-Content-Type-Options': 'nosniff',
-                'Cache-Control': 'private, no-store'
-            }
-        });
+        await sendUpload(res, photos[0].photo_path);
 
     } catch (error) {
         res.status(500).send('Unable to load photo.');

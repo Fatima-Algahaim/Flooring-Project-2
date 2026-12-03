@@ -6,10 +6,10 @@ const db = require('../dbService');
 
 const router = express.Router();
 const source = fs.readFileSync(path.join(__dirname, '..', 'sql.txt'), 'utf8');
-const reports = Array.from({ length: 5 }, (_, index) => {
+const reports = Array.from({ length: 10 }, (_, index) => {
     const number = index + 1;
     const match = source.match(new RegExp(
-        '^-- Query ' + number + ' — [^\\r\\n]+\\r?\\n([\\s\\S]*?)^-- End Query ' + number + '$', 'm'
+        '^-- Query ' + number + ' — [^\\r\\n]+\\r?\\n([\\s\\S]*?)^-- End Query ' + number + '\\r?$', 'm'
     ));
     if (!match) throw new Error('Missing SQL for report ' + number);
     return match[1].trim();
@@ -19,21 +19,24 @@ function digest(value) {
     return crypto.createHash('sha256').update(value).digest();
 }
 
+const loopback = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+
 router.use((req, res, next) => {
     res.set('Cache-Control', 'private, no-store');
     // Renee's login can grant this permission on Anna's authenticated session.
-    const accessKey = process.env.REPORTS_ACCESS_KEY;
-    const standalone = accessKey && crypto.timingSafeEqual(
+    const accessKey = process.env.REPORTS_LOCAL_DEMO === '1' && process.env.REPORTS_ACCESS_KEY;
+    const standalone = accessKey && loopback.has(req.socket.remoteAddress) && !req.get('Forwarded') &&
+        !req.get('X-Forwarded-For') && crypto.timingSafeEqual(
         digest(req.get('Authorization') || ''), digest('Bearer ' + accessKey)
     );
-    if (req.session.isAnna !== true && !standalone) {
+    if (req.session?.isAnna !== true && !standalone) {
         return res.status(403).json({ message: 'Anna’s report access is required.' });
     }
     next();
 });
 
 router.get('/:number', async (req, res) => {
-    if (!/^[1-5]$/.test(req.params.number)) {
+    if (!/^(?:[1-9]|10)$/.test(req.params.number)) {
         return res.status(404).json({ message: 'Report not found.' });
     }
 

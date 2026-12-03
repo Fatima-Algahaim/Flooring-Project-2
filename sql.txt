@@ -6,7 +6,12 @@ WITH customer_totals AS (
     JOIN orders o ON o.client_id = c.client_id
     JOIN bills b ON b.order_id = o.order_id
     JOIN payments p ON p.bill_id = b.bill_id
-    WHERE o.status = 'completed' AND b.status = 'paid'
+    WHERE o.status = 'completed'
+      AND EXISTS (
+          SELECT 1 FROM bills current_bill
+          WHERE current_bill.order_id = o.order_id AND current_bill.status = 'paid'
+            AND current_bill.version_number = (SELECT MAX(version_number) FROM bills WHERE order_id = o.order_id)
+      )
     GROUP BY c.client_id, c.first_name, c.last_name
 )
 SELECT customer, completed_projects, total_paid
@@ -69,3 +74,149 @@ JOIN clients c ON c.client_id = o.client_id
 WHERE t.installed_sqft = (SELECT MAX(installed_sqft) FROM installed_totals)
 ORDER BY o.order_id;
 -- End Query 5
+
+-- Query 6 — Most Popular Flooring Materials
+SELECT p.product_name, p.category, p.material,
+       COALESCE(SUM(CASE WHEN o.order_id IS NOT NULL THEN i.installed_sqft END), 0.00) AS installed_sqft
+FROM products p
+LEFT JOIN order_items i ON i.product_id = p.product_id
+LEFT JOIN orders o ON o.order_id = i.order_id AND o.status = 'completed'
+GROUP BY p.product_id, p.product_name, p.category, p.material
+ORDER BY installed_sqft DESC, p.product_name, p.product_id;
+-- End Query 6
+
+-- Query 7 — Material Cost Analysis
+SELECT CONCAT(c.first_name, ' ', c.last_name) AS customer, o.order_id, i.product_name, i.room_name, i.pricing_unit,
+       i.estimated_quantity, i.actual_quantity,
+       ROUND(100 * (i.actual_quantity - i.estimated_quantity) / NULLIF(i.estimated_quantity, 0), 2) AS percentage_difference,
+       ROUND((i.actual_quantity - i.estimated_quantity) * i.unit_price, 2) AS additional_material_cost
+FROM orders o
+JOIN clients c ON c.client_id = o.client_id
+JOIN order_items i ON i.order_id = o.order_id
+WHERE o.status = 'completed'
+  AND i.estimated_quantity > 0 AND i.actual_quantity IS NOT NULL
+  AND i.actual_quantity >= i.estimated_quantity * 1.10
+ORDER BY additional_material_cost DESC, o.order_id, i.order_item_id;
+-- End Query 7
+
+-- Query 8 — Overdue Bills
+WITH versions AS (
+    SELECT b.order_id, b.bill_id, b.total_amount, b.status,
+           FIRST_VALUE(b.bill_date) OVER (PARTITION BY b.order_id ORDER BY b.version_number) AS issued_at,
+           ROW_NUMBER() OVER (PARTITION BY b.order_id ORDER BY b.version_number DESC) AS current_rank
+    FROM bills b
+),
+order_payments AS (
+    SELECT b.order_id, SUM(p.amount) AS amount_paid
+    FROM bills b JOIN payments p ON p.bill_id = b.bill_id
+    GROUP BY b.order_id
+)
+SELECT CONCAT(c.first_name, ' ', c.last_name) AS customer, v.bill_id,
+       DATE_FORMAT(v.issued_at, '%Y-%m-%d') AS bill_date,
+       v.total_amount - COALESCE(p.amount_paid, 0.00) AS amount_due,
+       ROUND(TIMESTAMPDIFF(SECOND, v.issued_at, CURRENT_TIMESTAMP) / 86400, 2) AS days_outstanding
+FROM versions v
+JOIN orders o ON o.order_id = v.order_id
+JOIN clients c ON c.client_id = o.client_id
+LEFT JOIN order_payments p ON p.order_id = v.order_id
+WHERE v.current_rank = 1 AND COALESCE(v.status, 'unpaid') IN ('unpaid', 'disputed')
+  AND v.total_amount > COALESCE(p.amount_paid, 0.00)
+  AND CURRENT_TIMESTAMP > TIMESTAMPADD(DAY, 7, v.issued_at)
+ORDER BY v.issued_at, v.bill_id;
+-- End Query 8
+
+-- Query 9 — Problem Customers
+WITH versions AS (
+    SELECT b.order_id, b.total_amount, b.status, b.bill_date,
+           FIRST_VALUE(b.bill_date) OVER issue_order AS issued_at,
+           LAG(b.total_amount) OVER issue_order AS previous_total,
+           ROW_NUMBER() OVER (PARTITION BY b.order_id ORDER BY b.version_number DESC) AS current_rank
+    FROM bills b
+    WINDOW issue_order AS (PARTITION BY b.order_id ORDER BY b.version_number)
+),
+priced_versions AS (
+    SELECT v.*,
+           MAX(CASE WHEN v.previous_total IS NULL OR v.total_amount <> v.previous_total THEN v.bill_date END)
+               OVER (PARTITION BY v.order_id) AS priced_at
+    FROM versions v
+),
+invoices AS (
+    SELECT order_id, total_amount, issued_at, priced_at
+    FROM priced_versions
+    WHERE current_rank = 1 AND COALESCE(status, 'unpaid') <> 'superseded' AND total_amount > 0
+),
+running_payments AS (
+    SELECT b.order_id, p.payment_date,
+           SUM(p.amount) OVER (PARTITION BY b.order_id ORDER BY p.payment_date, p.payment_id ROWS UNBOUNDED PRECEDING) AS running_paid
+    FROM payments p JOIN bills b ON b.bill_id = p.bill_id
+    JOIN invoices i ON i.order_id = b.order_id
+    WHERE p.payment_date >= i.issued_at AND p.payment_date <= CURRENT_TIMESTAMP
+),
+settlements AS (
+    SELECT i.order_id, GREATEST(MIN(p.payment_date), i.priced_at) AS settled_at
+    FROM invoices i JOIN running_payments p ON p.order_id = i.order_id AND p.running_paid >= i.total_amount
+    GROUP BY i.order_id, i.priced_at
+)
+SELECT CONCAT(c.first_name, ' ', c.last_name) AS customer, COUNT(*) AS overdue_bills
+FROM invoices i
+JOIN orders o ON o.order_id = i.order_id
+JOIN clients c ON c.client_id = o.client_id
+LEFT JOIN settlements s ON s.order_id = i.order_id
+WHERE CURRENT_TIMESTAMP > TIMESTAMPADD(DAY, 7, i.issued_at)
+  AND (s.settled_at IS NULL OR s.settled_at > TIMESTAMPADD(DAY, 7, i.issued_at))
+  AND NOT EXISTS (
+      SELECT 1 FROM bills b JOIN payments p ON p.bill_id = b.bill_id
+      WHERE b.order_id = i.order_id AND p.amount > 0
+        AND (p.payment_date IS NULL OR p.payment_date < i.issued_at)
+  )
+GROUP BY c.client_id, c.first_name, c.last_name
+HAVING COUNT(*) >= 2
+   AND COUNT(CASE WHEN s.settled_at <= TIMESTAMPADD(DAY, 14, i.issued_at) THEN 1 END) = 0
+ORDER BY overdue_bills DESC, customer, c.client_id;
+-- End Query 9
+
+-- Query 10 — Excellent Customers
+WITH versions AS (
+    SELECT b.order_id, b.total_amount, b.status, b.bill_date,
+           FIRST_VALUE(b.bill_date) OVER issue_order AS issued_at,
+           LAG(b.total_amount) OVER issue_order AS previous_total,
+           ROW_NUMBER() OVER (PARTITION BY b.order_id ORDER BY b.version_number DESC) AS current_rank
+    FROM bills b
+    WINDOW issue_order AS (PARTITION BY b.order_id ORDER BY b.version_number)
+),
+priced_versions AS (
+    SELECT v.*,
+           MAX(CASE WHEN v.previous_total IS NULL OR v.total_amount <> v.previous_total THEN v.bill_date END)
+               OVER (PARTITION BY v.order_id) AS priced_at
+    FROM versions v
+),
+invoices AS (
+    SELECT order_id, total_amount, issued_at, priced_at
+    FROM priced_versions
+    WHERE current_rank = 1 AND COALESCE(status, 'unpaid') <> 'superseded' AND total_amount > 0
+),
+running_payments AS (
+    SELECT b.order_id, p.payment_date, p.amount,
+           SUM(p.amount) OVER (PARTITION BY b.order_id ORDER BY p.payment_date, p.payment_id ROWS UNBOUNDED PRECEDING) AS running_paid
+    FROM payments p JOIN bills b ON b.bill_id = p.bill_id
+    JOIN invoices i ON i.order_id = b.order_id
+    WHERE p.payment_date >= i.issued_at AND p.payment_date <= CURRENT_TIMESTAMP
+),
+settlements AS (
+    SELECT i.order_id, SUM(p.amount) AS total_paid,
+           GREATEST(MIN(CASE WHEN p.running_paid >= i.total_amount THEN p.payment_date END), i.priced_at) AS settled_at
+    FROM invoices i JOIN running_payments p ON p.order_id = i.order_id
+    GROUP BY i.order_id, i.priced_at
+)
+SELECT CONCAT(c.first_name, ' ', c.last_name) AS customer, COUNT(*) AS bill_count,
+       SUM(s.total_paid) AS total_paid,
+       ROUND(AVG(TIMESTAMPDIFF(SECOND, i.issued_at, s.settled_at)) / 3600, 2) AS average_payment_hours
+FROM invoices i
+JOIN orders o ON o.order_id = i.order_id
+JOIN clients c ON c.client_id = o.client_id
+LEFT JOIN settlements s ON s.order_id = i.order_id
+GROUP BY c.client_id, c.first_name, c.last_name
+HAVING COUNT(*) = COUNT(CASE WHEN s.settled_at >= i.issued_at
+                                 AND s.settled_at <= TIMESTAMPADD(HOUR, 24, i.issued_at) THEN 1 END)
+ORDER BY average_payment_hours, customer, c.client_id;
+-- End Query 10

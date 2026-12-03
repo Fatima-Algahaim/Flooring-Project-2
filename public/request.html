@@ -20,16 +20,16 @@
 
         <form id="requestForm">
 
-            <label>Service Address</label>
+            <label for="service_address">Service Address</label>
             <input type="text" id="service_address" required>
 
-            <label>Preferred Installation Start Date</label>
+            <label for="preferred_start_date">Preferred Installation Start Date</label>
             <input type="date" id="preferred_start_date" required>
 
-            <label>Preferred Installation End Date (Optional)</label>
+            <label for="preferred_end_date">Preferred Installation End Date (Optional)</label>
             <input type="date" id="preferred_end_date">
 
-            <label>Proposed Budget ($)</label>
+            <label for="budget">Proposed Budget ($)</label>
             <input type="number" id="budget" min="0"
                    step="0.01" required>
 
@@ -38,21 +38,21 @@
             <div id="rooms"></div>
 
             <button type="button" class="outline-btn"
-                    onclick="addRoom()">
+                    id="add-room" onclick="addRoom(true)">
                 + Add Another Room
             </button>
 
             <h3>Total Area: <span id="totalArea">0</span> sq. ft.</h3>
 
-            <label>Additional Notes</label>
+            <label for="notes">Additional Notes</label>
             <textarea id="notes" rows="4"></textarea>
 
-            <label>Upload Photos (Optional)</label>
+            <label for="photos">Upload Photos (Optional)</label>
 
 <input type="file" id="photos"
-       accept="image/jpeg,image/png" multiple>
+       accept="image/jpeg,image/png" aria-describedby="photo-help" multiple>
 
-<p style="font-size: 13px; color: #795c43;">
+<p id="photo-help" style="font-size: 13px; color: #795c43;">
     Maximum 5 photos. JPG or PNG only.
     Each photo must be under 5 MB.
 </p>
@@ -63,13 +63,14 @@
 
         </form>
 
-        <p id="message"></p>
+        <p id="message" role="status"></p>
 
     </div>
 
     <script>
 
         let products = [];
+        let nextRoomId = 0;
 
         async function initialize() {
             try {
@@ -101,7 +102,8 @@
             }
         }
 
-        function addRoom() {
+        function addRoom(moveFocus = false) {
+            const roomId = ++nextRoomId;
 
             const room = document.createElement('div');
             room.className = 'room-card';
@@ -109,50 +111,50 @@
             room.innerHTML = `
                 <h3 class="room-title">Room</h3>
 
-                <label>Room Name</label>
-                <input class="room_name" type="text"
+                <label for="room-${roomId}-room_name">Room Name</label>
+                <input id="room-${roomId}-room_name" class="room_name" type="text"
                        placeholder="Living room, kitchen, etc." required>
 
-                <label>Flooring Product</label>
-                <select class="product_id" required></select>
+                <label for="room-${roomId}-product_id">Flooring Product</label>
+                <select id="room-${roomId}-product_id" class="product_id" required></select>
 
-                <label>How will you enter the room size?</label>
-                <select class="measurement" onchange="changeMeasurement(this)">
+                <label for="room-${roomId}-measurement">How will you enter the room size?</label>
+                <select id="room-${roomId}-measurement" class="measurement" onchange="changeMeasurement(this)">
                     <option value="dimensions">Length and Width</option>
                     <option value="area">Total Square Footage</option>
                 </select>
 
                 <div class="dimensions">
-                    <label>Length (ft)</label>
-                    <input type="number" class="length"
+                    <label for="room-${roomId}-length">Length (ft)</label>
+                    <input type="number" id="room-${roomId}-length" class="length"
                            min="0.01" step="0.01"
                            oninput="calculateArea()" required>
 
-                    <label>Width (ft)</label>
-                    <input type="number" class="width"
+                    <label for="room-${roomId}-width">Width (ft)</label>
+                    <input type="number" id="room-${roomId}-width" class="width"
                            min="0.01" step="0.01"
                            oninput="calculateArea()" required>
                 </div>
 
                 <div class="area-input" hidden>
-                    <label>Square Footage</label>
-                    <input type="number" class="square_footage"
+                    <label for="room-${roomId}-square_footage">Square Footage</label>
+                    <input type="number" id="room-${roomId}-square_footage" class="square_footage"
                            min="0.01" step="0.01"
                            oninput="calculateArea()" disabled>
                 </div>
 
                 <p>Room Area: <strong class="room-area">0</strong> sq. ft.</p>
 
-                <label>Current Flooring (Optional)</label>
-                <input type="text" class="current_flooring">
+                <label for="room-${roomId}-current_flooring">Current Flooring (Optional)</label>
+                <input type="text" id="room-${roomId}-current_flooring" class="current_flooring">
 
-                <label class="checkbox-row">
-                    <input type="checkbox" class="removal_required">
+                <label for="room-${roomId}-removal_required" class="checkbox-row">
+                    <input type="checkbox" id="room-${roomId}-removal_required" class="removal_required">
                     Remove existing flooring
                 </label>
 
-                <label>Installation Pattern</label>
-                <select class="installation_pattern">
+                <label for="room-${roomId}-installation_pattern">Installation Pattern</label>
+                <select id="room-${roomId}-installation_pattern" class="installation_pattern">
                     <option value="">No preference</option>
                     <option>Straight installation</option>
                     <option>Diagonal tile</option>
@@ -182,8 +184,8 @@
             });
 
             document.getElementById('rooms').appendChild(room);
-
             calculateArea();
+            if (moveFocus) room.querySelector('.room_name').focus();
         }
 
         function changeMeasurement(select) {
@@ -220,9 +222,12 @@
                 return;
             }
 
-            button.closest('.room-card').remove();
-
+            const room = button.closest('.room-card');
+            const focused = room.contains(document.activeElement);
+            const nextRoom = room.nextElementSibling;
+            room.remove();
             calculateArea();
+            if (focused) (nextRoom?.querySelector('.room_name') || document.getElementById('add-room')).focus();
         }
 
         function getRoomArea(room) {

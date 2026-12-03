@@ -25,7 +25,7 @@ function date(value) {
 }
 
 function titleStatus(status) {
-    return status.replaceAll('_', ' ');
+    return status?.replaceAll('_', ' ') || 'unavailable';
 }
 
 async function api(url, options) {
@@ -35,7 +35,7 @@ async function api(url, options) {
         return null;
     }
     const data = await response.json();
-    if (!response.ok) throw new Error(data.message);
+    if (!response.ok) throw Object.assign(new Error(data.message), { status: response.status });
     return data;
 }
 
@@ -43,7 +43,7 @@ function actionForm(parent, recordId, base, idField, options) {
     const form = add(parent, 'form', '', 'customer-action');
     for (const [name, label, attributes] of options.fields || []) {
         const labelNode = add(form, 'label', label);
-        const input = add(labelNode, name === 'message' ? 'textarea' : 'input', '');
+        const input = add(labelNode, ['message', 'reason'].includes(name) ? 'textarea' : 'input', '');
         Object.assign(input, { name }, attributes);
     }
     const button = add(form, 'button', options.label, 'btn');
@@ -55,28 +55,40 @@ function actionForm(parent, recordId, base, idField, options) {
         const body = Object.fromEntries(new FormData(form));
         if (idField) body[idField] = recordId;
         statusMessage.textContent = '';
+        let completed = false;
         try {
-            const result = await api(endpoint + '/' + base + '/' + options.action, {
+            if (options.paymentKey) {
+                const pending = JSON.parse(sessionStorage.getItem(options.paymentKey) || 'null');
+                if (pending && pending.amount !== body.amount) {
+                    throw new Error('Retry the previous payment amount to confirm its result.');
+                }
+                body.idempotencyKey = pending?.key || crypto.randomUUID();
+                sessionStorage.setItem(options.paymentKey, JSON.stringify({ key: body.idempotencyKey, amount: body.amount }));
+            }
+            const result = await api(options.url || endpoint + '/' + base + '/' + options.action, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(body)
             });
+            if (options.paymentKey) sessionStorage.removeItem(options.paymentKey);
+            completed = true;
             if (!result) return;
             statusMessage.textContent = result.message;
             await load();
         } catch (error) {
+            if (options.paymentKey && [400, 404, 409].includes(error.status)) sessionStorage.removeItem(options.paymentKey);
             statusMessage.textContent = error.message;
             add(form, 'p', error.message, 'action-error').setAttribute('role', 'alert');
         } finally {
-            button.disabled = false;
+            button.disabled = completed;
         }
     };
 }
 
 function charges(parent, row, total) {
-    field(parent, 'Material', money(row.material_cost));
-    field(parent, 'Labor', money(row.labor_cost));
-    field(parent, 'Other charges', money(row.other_charges));
+    field(parent, 'Material', money(row.materialCost));
+    field(parent, 'Labor', money(row.laborCost));
+    field(parent, 'Other charges', money(row.otherCharges));
     field(parent, 'Discount', money(row.discount));
     field(parent, 'Total', money(total));
     field(parent, 'Notes', row.notes);
@@ -86,37 +98,37 @@ function showQuotes(data) {
     if (!data.projects.length) add(list, 'p', 'You have no project requests yet.');
     for (const project of data.projects) {
         const card = add(list, 'section', '', 'project-card');
-        card.id = 'project-' + project.request_id;
-        add(card, 'h2', 'Project #' + project.request_id);
-        field(card, 'Service address', project.service_address);
+        card.id = 'project-' + project.requestId;
+        add(card, 'h2', 'Project #' + project.requestId);
+        field(card, 'Service address', project.serviceAddress);
         field(card, 'Request status', titleStatus(project.status));
         const open = openStatuses.includes(project.status);
-        const quotes = data.quotes.filter(quote => quote.request_id === project.request_id);
+        const quotes = project.quotes;
         if (!quotes.length) add(card, 'p', 'No quotes received yet.');
 
         for (const quote of quotes) {
             const version = add(card, 'section', '', 'room-card');
-            add(version, 'h3', 'Quote version ' + quote.version_number + ' · ' + titleStatus(quote.status));
-            field(version, 'Quote date', date(quote.quote_date));
-            if (quote.accepted_at) field(version, 'Accepted', date(quote.accepted_at));
-            field(version, 'Installation start', date(quote.installation_date));
-            if (quote.installation_end_date) field(version, 'Installation end', date(quote.installation_end_date));
-            charges(version, quote, quote.total_price);
+            add(version, 'h3', 'Quote version ' + quote.versionNumber + ' · ' + titleStatus(quote.status));
+            field(version, 'Quote date', date(quote.quoteDate));
+            if (quote.acceptedAt) field(version, 'Accepted', date(quote.acceptedAt));
+            field(version, 'Installation start', date(quote.installationDate));
+            if (quote.installationEndDate) field(version, 'Installation end', date(quote.installationEndDate));
+            charges(version, quote, quote.totalPrice);
 
-            for (const item of data.items.filter(item => item.quote_id === quote.quote_id)) {
-                const label = item.room_name ? item.room_name + ' · ' + item.description : item.description;
-                field(version, label, item.quantity + ' ' + (item.pricing_unit || '') + ' · ' + money(item.subtotal));
+            for (const item of quote.items) {
+                const label = item.roomName ? item.roomName + ' · ' + item.description : item.description;
+                field(version, label, item.quantity + ' ' + (item.pricingUnit || '') + ' · ' + money(item.subtotal));
             }
 
-            if (open && quote === quotes[0] && quote.status === 'pending') {
+            if (open && quote.isCurrent && quote.status === 'pending') {
                 const actions = add(version, 'div', '', 'customer-actions');
-                const quoteAction = options => actionForm(actions, quote.quote_id, project.request_id, 'quote_id', options);
+                const quoteAction = options => actionForm(actions, quote.quoteId, project.requestId, 'quote_id', options);
                 quoteAction({
                     action: 'accept', label: 'Accept Quote',
                     confirm: 'Accept this quote and create an installation order?'
                 });
                 quoteAction({
-                    action: 'reject', label: 'Reject Quote', confirm: 'Reject this quote?',
+                    action: 'reject', label: 'Decline Quote', confirm: 'Decline this quote and leave the project open for revisions?',
                     fields: [['message', 'Rejection note (optional)', { maxLength: 2000 }]]
                 });
                 quoteAction({
@@ -130,16 +142,16 @@ function showQuotes(data) {
         }
 
         add(card, 'h3', 'Negotiation History');
-        const history = data.negotiations.filter(entry => entry.request_id === project.request_id);
+        const history = project.negotiations;
         if (!history.length) add(card, 'p', 'No negotiation messages yet.');
         for (const entry of history) {
             const sender = entry.sender === 'anna' ? 'Anna' : 'You';
-            const version = entry.version_number ? ' · Quote version ' + entry.version_number : '';
-            field(card, sender + ' · ' + date(entry.created_at) + version, entry.message);
-            field(card, 'Proposed price', money(entry.proposed_price));
+            const version = entry.versionNumber ? ' · Quote version ' + entry.versionNumber : '';
+            field(card, sender + ' · ' + date(entry.createdAt) + version, entry.message);
+            field(card, 'Proposed price', money(entry.proposedPrice));
         }
 
-        if (open) actionForm(card, null, project.request_id, null, {
+        if (open) actionForm(card, null, project.requestId, null, {
             action: 'cancel', label: 'Cancel Request', confirm: 'Cancel this project request?'
         });
     }
@@ -170,45 +182,92 @@ function showOrders(data) {
     }
 }
 
-function showBills(data) {
-    if (!data.bills.length) add(list, 'p', 'You have no bills yet.');
-    let card;
-    let orderId;
-    for (const bill of data.bills) {
-        const latest = bill.order_id !== orderId;
-        if (latest) {
-            orderId = bill.order_id;
-            card = add(list, 'section', '', 'project-card');
-            add(card, 'h2', 'Order #' + orderId + ' · Project #' + bill.request_id);
-        }
-        const version = add(card, 'section', '', 'room-card');
-        add(version, 'h3', 'Bill version ' + bill.version_number + ' · ' + titleStatus(bill.status));
-        field(version, 'Bill date', date(bill.bill_date));
-        charges(version, bill, bill.total_amount);
-        for (const item of data.items.filter(item => item.bill_id === bill.bill_id)) {
-            field(version, item.description, item.quantity + ' × ' + money(item.unit_price) + ' · ' + money(item.subtotal));
-        }
-        if (bill.payment_date) field(version, 'Payment recorded ' + date(bill.payment_date), money(bill.paid_amount));
-        for (const response of data.responses.filter(entry => entry.bill_id === bill.bill_id)) {
-            const sender = response.sender === 'anna' ? 'Anna' : 'You';
-            field(version, sender + ' · ' + date(response.created_at), response.message);
-        }
+function showBillVersion(card, bill) {
+    const version = add(card, 'section', '', 'room-card');
+    const heading = 'Bill version ' + bill.versionNumber + (bill.isCurrent ? ' · Current' : '');
+    add(version, 'h3', heading + ' · ' + titleStatus(bill.status));
+    field(version, 'Bill date', date(bill.billDate));
+    if (bill.dueDate) field(version, 'Due date', date(bill.dueDate));
+    charges(version, bill, bill.totalAmount);
+    for (const item of bill.items) {
+        field(version, item.description, item.quantity + ' × ' + money(item.unitPrice) + ' · ' + money(item.subtotal));
+    }
+    for (const payment of bill.payments.filter(receipt => receipt.billId === bill.billId)) {
+        const stamp = payment.paymentDate?.replace('T', ' ') || 'Date unavailable';
+        field(version, 'Payment recorded ' + stamp, money(payment.amount));
+    }
+    return version;
+}
 
-        const alreadyPaid = data.bills.some(other => other.order_id === orderId && other.payment_date);
-        if (!latest || bill.status !== 'unpaid' || alreadyPaid) continue;
-        const actions = add(version, 'div', '', 'customer-actions');
-        if (data.cardLastFour) {
-            actionForm(actions, bill.bill_id, orderId, 'bill_id', {
-                action: 'pay', label: 'Pay With Demo Card •••• ' + data.cardLastFour,
-                confirm: 'Record a simulated payment of ' + money(bill.total_amount) + '?'
+function showDispute(card, item) {
+    const section = add(card, 'section', '', 'room-card');
+    add(section, 'h3', 'Dispute · ' + titleStatus(item.status));
+    field(section, 'Reason', item.reason);
+    const active = ['open', 'under_review'].includes(item.status);
+    const details = add(section, 'details', '');
+    add(details, 'summary', 'Dispute history');
+    const timeline = add(details, 'div', '');
+    details.addEventListener('toggle', async () => {
+        if (!details.open || timeline.hasChildNodes()) return;
+        try {
+            const data = await api('/api/customer/disputes/' + encodeURIComponent(item.disputeId));
+            if (!data) return;
+            for (const event of data.history) {
+                field(timeline, (event.sender === 'anna' ? 'Anna' : 'You') + ' · ' + date(event.createdAt), event.message);
+            }
+            if (active) actionForm(timeline, null, null, null, {
+                url: '/api/customer/disputes/' + encodeURIComponent(item.disputeId) + '/responses',
+                label: 'Reply to Anna',
+                fields: [['message', 'Reply', { required: true, maxLength: 4000 }]]
             });
-        } else {
-            add(actions, 'p', 'No demo card is registered.');
+        } catch (error) {
+            statusMessage.textContent = error.message;
         }
-        actionForm(actions, bill.bill_id, orderId, 'bill_id', {
-            action: 'dispute', label: 'Dispute Bill',
-            fields: [['message', 'Dispute explanation', { required: true, maxLength: 2000 }]]
-        });
+    });
+    return active;
+}
+
+function showBills(data) {
+    if (!data.orders.length) add(list, 'p', 'You have no bills yet.');
+    for (const { current: bill, historical } of data.orders) {
+        const card = add(list, 'section', '', 'project-card');
+        add(card, 'h2', 'Order #' + bill.orderId + ' · Project #' + bill.requestId);
+        const current = showBillVersion(card, bill);
+        field(current, 'Total paid across versions', money(bill.amountPaid));
+        field(current, 'Remaining balance', money(bill.remainingBalance));
+
+        const actions = add(current, 'div', '', 'customer-actions');
+        if (Number(bill.remainingBalance) > 0 && ['unpaid', 'disputed'].includes(bill.status)) {
+            if (bill.hasVersionPayment) {
+                add(actions, 'p', 'This version already has a payment. Anna can issue a revised bill for the remaining balance.');
+            } else if (data.cardLastFour) {
+                actionForm(actions, null, null, null, {
+                    url: '/api/customer/bills/' + bill.billId + '/payments',
+                    paymentKey: 'pending-demo-payment-' + bill.billId,
+                    label: 'Pay Full Balance •••• ' + data.cardLastFour,
+                    confirm: 'Record a simulated payment of ' + money(bill.remainingBalance) + '?',
+                    fields: [['amount', '', { type: 'hidden', value: bill.remainingBalance }]]
+                });
+            } else {
+                add(actions, 'p', 'No demo card is registered.');
+            }
+        }
+        let activeDispute = false;
+        for (const item of data.disputes.filter(dispute => dispute.orderId === bill.orderId)) {
+            if (showDispute(card, item)) activeDispute = true;
+        }
+        if (!activeDispute && ['unpaid', 'paid'].includes(bill.status)) {
+            actionForm(actions, null, null, null, {
+                url: '/api/customer/bills/' + bill.billId + '/disputes',
+                label: 'Dispute Bill',
+                fields: [['reason', 'Dispute explanation', { required: true, maxLength: 4000 }]]
+            });
+        }
+        if (historical.length) {
+            const history = add(card, 'details', '');
+            add(history, 'summary', 'Previous bill versions');
+            for (const previous of historical) showBillVersion(history, previous);
+        }
     }
 }
 

@@ -1,6 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../dbService');
+const { customerPasswordMessage, validCustomerPassword, customerCredential } = require('../customerAuth');
 
 const router = express.Router();
 
@@ -14,7 +15,7 @@ router.post('/register', async (req, res) => {
         email,
         password,
         card_last_four
-    } = req.body;
+    } = req.body || {};
 
     if (!first_name || !last_name || !address ||
         !phone || !email || !password || !card_last_four) {
@@ -24,18 +25,15 @@ router.post('/register', async (req, res) => {
         });
     }
 
-    if (typeof password !== 'string' || password.length < 6 ||
-        !/^\d{4}$/.test(card_last_four)) {
-
-        return res.status(400).json({
-            message: 'Enter a valid password and demo card.'
-        });
+    if (!validCustomerPassword(password)) return res.status(400).json({ message: customerPasswordMessage });
+    if (typeof card_last_four !== 'string' || !/^\d{4}$/.test(card_last_four)) {
+        return res.status(400).json({ message: 'Enter the four digits of your demo card.' });
     }
 
     try {
         const password_hash = await bcrypt.hash(password, 10);
 
-        const [result] = await db.query(
+        const [result] = await db.execute(
             `INSERT INTO clients
             (first_name, last_name, address, phone, email,
              password_hash, card_last_four)
@@ -64,7 +62,7 @@ router.post('/register', async (req, res) => {
             });
         }
 
-        console.error(error);
+        console.error('Customer registration failed', error.code || error.name);
 
         res.status(500).json({
             message: 'Registration failed.'
@@ -73,18 +71,19 @@ router.post('/register', async (req, res) => {
 });
 router.post('/login', async (req, res) => {
 
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
 
-    if (typeof email !== 'string' ||
-        typeof password !== 'string') {
+    if (typeof email !== 'string' || !email || typeof password !== 'string' || !password) {
         return res.status(400).json({
             message: 'Enter your email and password.'
         });
     }
 
+    if (!validCustomerPassword(password)) return res.status(400).json({ message: customerPasswordMessage });
+
     try {
-        const [rows] = await db.query(
-            'SELECT * FROM clients WHERE email = ?',
+        const [rows] = await db.execute(
+            'SELECT client_id, password_hash FROM clients WHERE email = ?',
             [email]
         );
 
@@ -115,6 +114,7 @@ router.post('/login', async (req, res) => {
             }
 
             req.session.client_id = client.client_id;
+            req.session.customerCredential = customerCredential(client.password_hash);
 
             res.json({
                 message: 'Login successful!'
@@ -122,7 +122,7 @@ router.post('/login', async (req, res) => {
         });
 
     } catch (error) {
-        console.error(error);
+        console.error('Customer sign-in failed', error.code || error.name);
 
         res.status(500).json({
             message: 'Login failed.'
@@ -139,7 +139,7 @@ router.get('/me', async (req, res) => {
     }
 
     try {
-        const [rows] = await db.query(
+        const [rows] = await db.execute(
             `SELECT client_id, first_name, last_name, email
              FROM clients WHERE client_id = ?`,
             [req.session.client_id]

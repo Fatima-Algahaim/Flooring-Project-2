@@ -4,12 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Flooring Reports - Anna's Flooring</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="reports.css">
     <script src="reports.js" defer></script>
 </head>
 <body>
     <nav>
-        <h2>Anna's Flooring</h2>
+        <a class="report-brand" href="/admin/">Flooring Co.</a>
+        <a href="/admin/">Back to dashboard</a>
     </nav>
     <main class="services">
         <h1>Flooring Reports</h1>
@@ -21,6 +22,11 @@
                 <option value="3">3. This Month's Flooring Sales</option>
                 <option value="4">4. Registered but Inactive Clients</option>
                 <option value="5">5. Largest Flooring Project</option>
+                <option value="6">6. Most Popular Flooring Materials</option>
+                <option value="7">7. Material Cost Analysis</option>
+                <option value="8">8. Overdue Bills</option>
+                <option value="9">9. Problem Customers</option>
+                <option value="10">10. Excellent Customers</option>
             </select>
             <div id="salePeriod" hidden>
                 <label for="month">Month</label>
@@ -41,14 +47,10 @@
                 <label for="year">Year</label>
                 <input id="year" type="number" min="1000" max="9998" step="1" disabled required>
             </div>
-            <div id="access" hidden>
-                <label for="accessKey">Anna's local reports access key</label>
-                <input id="accessKey" type="password" autocomplete="off">
-            </div>
             <button class="btn">Run Report</button>
         </form>
         <p id="message" role="status"></p>
-        <div id="results" class="report-table"></div>
+        <div id="results" class="report-table" role="region" aria-label="Report results" tabindex="0"></div>
     </main>
 </body>
 </html>
