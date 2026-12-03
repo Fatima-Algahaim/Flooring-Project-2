@@ -1,6 +1,6 @@
 # Flooring Project 2 relational schema
 
-Source: `database/schema.sql` for the `flooring_db` database.
+This design describes the `flooring_db` database defined in `database/schema.sql`.
 
 **PK** = primary key. **FK** = foreign key. **UQ** = unique. All PKs are auto-incrementing `INT` columns and are inherently non-null. A dash means no explicit default or key is declared.
 
@@ -264,21 +264,19 @@ Each row below describes one declared foreign key. The parent side is optional f
 
 ## Design assumptions
 
-- A room has one selected flooring product. I kept rooms separate from requests so one request can cover several rooms and the same product can be used in different projects.
-- Quotes and bills are saved as numbered versions so we can keep earlier prices and see what changed. Negotiations belong to a request and may point to one quote version. Bill responses belong to the specific bill being discussed.
-- An order keeps the agreed price and service address. Its items keep the room and product names and the planned amounts so the order still shows what was agreed if catalog details change.
-- Payments are simulated. The client table holds only the last four digits of the demo card. The payment table records the amount, method, and payment date.
+- A request can cover several rooms. Each room selects one product, and the same product can be used in many rooms. This lets customers choose different flooring for different rooms.
+- Quotes and bills have numbered versions so earlier prices stay available. A negotiation always belongs to a request and can refer to a specific quote. A bill response belongs to the bill version being discussed.
+- An order stores the agreed price and service address. Its items store room and product names and estimated quantities so the order keeps a record of what was agreed.
+- Payments are simulated. The client record holds the last four digits of the demo card. The payment record holds the amount, method, and date.
 
-### Rules enforced by the website
+### What the database enforces
 
-- A customer needs at least one room with an active product to submit a request. A room can use a single area measurement or both positive dimensions. The website calculates area from the dimensions and checks that the preferred end date does not precede the start date.
-- The owner can upload photos while a request is pending. The website accepts JPG and PNG files up to 5 MB each. SQL limits the number of photos through the numbered slots.
-- Customers can accept only the latest pending quote on an open request. Acceptance sets the acceptance time and creates the order and one item per room together. If a required material quantity is missing and cannot be calculated, acceptance is rolled back.
-- A customer must own the order and have a registered four-digit demo card to pay its latest unpaid bill. A dispute needs an explanation. Payment records the full bill total and marks the bill paid in the same transaction. The website checks all bill versions to prevent a second payment for that order.
+- The keys, nullability, defaults, enum values, and checks are listed above. The numbered photo slots limit each request to five photos. A request and a quote each have at most one linked order, and each bill version has at most one payment. A nullable column can still be NULL when it has a numeric check.
+- Each foreign key checks that the referenced row exists. Keeping the client, request, quote, rooms, and items on the same project depends on the application using matching references.
 
-## Database constraints and application rules
+### What the application enforces
 
-- **Database.** Primary keys, foreign keys, unique keys, nullability, defaults, enum values, and the listed checks come from SQL. Every photo slot is from 1 to 5 and is unique within its request, so each request can have up to five photos. An order has a unique request and quote, and each bill version can have at most one payment. Nullable checked columns may still be NULL.
-- **Application.** SQL permits a request row without rooms. The website applies the minimum room count and its submission, upload, and acceptance rules described above.
-- **Application.** SQL makes payments unique per bill version. The customer payment route applies the stricter rule of at most one successful payment across the entire order.
-- **Application and admin workflow.** The separate foreign keys check that referenced rows exist. Matching an order to the same request, client and quote, and keeping item and negotiation references within the same project, depend on the workflow that writes them. Anna’s workflow must append revisions and messages to preserve history. Status transitions and matching dates, quantities, or money totals across rows are application rules where applicable.
+- A new request needs at least one room with an active product. Customers enter a positive area or both positive dimensions. The website checks the order of preferred dates. Owners can upload JPG or PNG files up to 5 MB each while a request is pending.
+- Accepting the latest pending quote on an open request records the acceptance and creates the order and its room items together. If a required material quantity is missing and cannot be calculated, the whole operation is rolled back.
+- An order owner can pay the latest unpaid bill with a registered demo card or dispute that bill with an explanation. Payment records the full bill total and changes the bill status together. The application checks all bill versions so the order can only be paid once.
+- The admin workflow must keep prior quote and bill versions and add replies to their histories. This preserves the record of what each side said and agreed to.
