@@ -99,7 +99,13 @@
                         loadDetails(project.request_id, details);
                     };
 
+                    const quotesLink = document.createElement('a');
+                    quotesLink.className = 'btn';
+                    quotesLink.href = 'quotes.html#project-' + project.request_id;
+                    quotesLink.textContent = 'Quotes and Request Actions';
+
                     card.appendChild(button);
+                    card.appendChild(quotesLink);
                     card.appendChild(details);
 
                     list.appendChild(card);

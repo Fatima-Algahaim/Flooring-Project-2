@@ -1,0 +1,71 @@
+-- Query 1 — Best Customers
+WITH customer_totals AS (
+    SELECT c.client_id, CONCAT(c.first_name, ' ', c.last_name) AS customer,
+           COUNT(DISTINCT o.order_id) AS completed_projects, SUM(p.amount) AS total_paid
+    FROM clients c
+    JOIN orders o ON o.client_id = c.client_id
+    JOIN bills b ON b.order_id = o.order_id
+    JOIN payments p ON p.bill_id = b.bill_id
+    WHERE o.status = 'completed' AND b.status = 'paid'
+    GROUP BY c.client_id, c.first_name, c.last_name
+)
+SELECT customer, completed_projects, total_paid
+FROM customer_totals
+WHERE total_paid = (SELECT MAX(total_paid) FROM customer_totals)
+ORDER BY customer, client_id;
+-- End Query 1
+
+-- Query 2 — Window Shoppers
+SELECT CONCAT(c.first_name, ' ', c.last_name) AS customer, COUNT(r.request_id) AS request_count
+FROM clients c
+JOIN requests r ON r.client_id = c.client_id
+WHERE NOT EXISTS (
+    SELECT 1 FROM requests accepted_request
+    JOIN quotes q ON q.request_id = accepted_request.request_id
+    WHERE accepted_request.client_id = c.client_id
+      AND (q.accepted_at IS NOT NULL OR q.status = 'accepted')
+)
+GROUP BY c.client_id, c.first_name, c.last_name
+HAVING COUNT(r.request_id) >= 3
+ORDER BY request_count DESC, customer, c.client_id;
+-- End Query 2
+
+-- Query 3 — This Month's Flooring Sales
+-- Parameters: first day of selected month, first day of next month.
+SELECT CONCAT(c.first_name, ' ', c.last_name) AS customer, r.request_id,
+       DATE_FORMAT(q.accepted_at, '%Y-%m-%d') AS acceptance_date,
+       q.total_price AS quoted_amount,
+       DATE_FORMAT(COALESCE(o.scheduled_date, q.installation_date), '%Y-%m-%d') AS scheduled_date
+FROM quotes q
+JOIN requests r ON r.request_id = q.request_id
+JOIN clients c ON c.client_id = r.client_id
+LEFT JOIN orders o ON o.quote_id = q.quote_id
+WHERE q.accepted_at >= ? AND q.accepted_at < ?
+ORDER BY q.accepted_at, q.quote_id;
+-- End Query 3
+
+-- Query 4 — Registered but Inactive Clients
+SELECT CONCAT(c.first_name, ' ', c.last_name) AS customer,
+       DATE_FORMAT(c.registered_at, '%Y-%m-%d') AS registration_date
+FROM clients c
+WHERE NOT EXISTS (SELECT 1 FROM requests r WHERE r.client_id = c.client_id)
+ORDER BY c.registered_at, c.client_id;
+-- End Query 4
+
+-- Query 5 — Largest Flooring Project
+WITH installed_totals AS (
+    SELECT o.order_id, SUM(i.installed_sqft) AS installed_sqft
+    FROM orders o
+    JOIN order_items i ON i.order_id = o.order_id
+    WHERE o.status = 'completed'
+    GROUP BY o.order_id
+    HAVING COUNT(i.installed_sqft) = COUNT(*)
+)
+SELECT CONCAT(c.first_name, ' ', c.last_name) AS customer, o.order_id, t.installed_sqft,
+       DATE_FORMAT(o.completion_date, '%Y-%m-%d') AS completion_date, o.agreed_price AS project_price
+FROM installed_totals t
+JOIN orders o ON o.order_id = t.order_id
+JOIN clients c ON c.client_id = o.client_id
+WHERE t.installed_sqft = (SELECT MAX(installed_sqft) FROM installed_totals)
+ORDER BY o.order_id;
+-- End Query 5

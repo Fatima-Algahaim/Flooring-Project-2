@@ -24,6 +24,8 @@ app.use(express.static('public'));
 
 app.use('/api/clients', require('./routes/clients'));
 app.use('/api/requests', require('./routes/requests'));
+app.use('/api/customer', require('./routes/customer-work'));
+app.use('/api/reports', require('./routes/reports'));
 
 app.get('/test', async (req, res) => {
     try {
