@@ -1,0 +1,246 @@
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f8f6f2;
+    color: #332d27;
+}
+
+nav {
+    background: white;
+    padding: 15px 6%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+nav a {
+    text-decoration: none;
+    color: #332d27;
+    margin-left: 20px;
+}
+
+.hero {
+    background: #e8dfd2;
+    padding: 90px 8%;
+}
+
+.hero h1 {
+    font-size: 52px;
+    margin: 20px 0;
+}
+
+.hero p {
+    line-height: 1.6;
+}
+
+.subtitle {
+    letter-spacing: 3px;
+    font-size: 12px;
+}
+
+.btn {
+    display: inline-block;
+    background: #795c43;
+    color: white;
+    padding: 13px 25px;
+    border-radius: 6px;
+    text-decoration: none;
+    margin: 15px 5px 0 0;
+}
+
+.secondary {
+    background: white;
+    color: #795c43;
+}
+
+.services {
+    padding: 40px 6%;
+    text-align: center;
+}
+
+.cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 20px;
+}
+
+.card {
+    background: white;
+    padding: 25px;
+    border-radius: 10px;
+    border: 1px solid #ded6cc;
+}
+
+footer {
+    text-align: center;
+    padding: 25px;
+    background: #332d27;
+    color: white;
+}
+
+.form-container {
+    max-width: 500px;
+    margin: 40px auto;
+    padding: 30px;
+    background: white;
+    border-radius: 10px;
+    border: 1px solid #ded6cc;
+}
+
+.form-container h1 {
+    margin-top: 0;
+}
+
+form label {
+    display: block;
+    margin-top: 15px;
+    margin-bottom: 6px;
+    font-weight: bold;
+}
+
+form input,
+form select,
+form textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    font-size: 15px;
+}
+
+button {
+    cursor: pointer;
+    border: none;
+    font-size: 15px;
+}
+
+form button {
+    width: 100%;
+    margin-top: 20px;
+}
+
+#message {
+    font-weight: bold;
+}
+
+.form-container a {
+    color: #795c43;
+}
+
+.project-form {
+    max-width: 750px;
+}
+
+.room-card {
+    background: #f8f6f2;
+    border: 1px solid #ded6cc;
+    border-radius: 8px;
+    padding: 20px;
+    margin: 20px 0;
+}
+
+.room-card h3 {
+    margin-top: 0;
+}
+
+.outline-btn {
+    background: white;
+    color: #795c43;
+    border: 1px solid #795c43;
+    border-radius: 6px;
+    padding: 12px;
+}
+
+.remove-btn {
+    background: #eaded6;
+    color: #795c43;
+    border-radius: 6px;
+    padding: 10px;
+}
+
+form .checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+form input[type="checkbox"] {
+    width: auto;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+#projectList {
+    max-width: 900px;
+    margin: 30px auto;
+}
+
+.project-card {
+    background: white;
+    border: 1px solid #ded6cc;
+    border-radius: 10px;
+    padding: 25px;
+    margin-bottom: 20px;
+    text-align: left;
+}
+
+.project-card h2 {
+    margin-top: 0;
+}
+
+.project-photo {
+    width: 180px;
+    height: 150px;
+    object-fit: cover;
+    border-radius: 8px;
+    margin: 8px;
+    border: 1px solid #ded6cc;
+}
+.customer-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 16px;
+    align-items: start;
+}
+
+.customer-action:only-child {
+    max-width: 400px;
+}
+
+.action-error {
+    color: #861c16;
+}
+
+.report-controls {
+    max-width: 500px;
+    margin: 0 auto 24px;
+    text-align: left;
+}
+
+.report-table {
+    overflow-x: auto;
+}
+
+.report-table table {
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+    text-align: left;
+}
+
+.report-table th,
+.report-table td {
+    padding: 12px;
+    border: 1px solid #ded6cc;
+}
+
+.report-table th {
+    background: #e8dfd2;
+}

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Anna Johnson Sign In | Flooring Co.</title>
+    <link rel="stylesheet" href="/style.css">
+    <script src="/anna-login.js" defer></script>
+</head>
+<body>
+    <main class="services">
+        <h1>Anna Johnson sign in</h1>
+        <form id="anna-login" method="post" action="/api/anna/login">
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" autocomplete="username" required>
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required>
+            <button class="btn" type="submit">Sign In</button>
+        </form>
+        <p id="login-message" role="alert"></p>
+        <a href="/login.html">Customer sign in</a>
+    </main>
+</body>
+</html>

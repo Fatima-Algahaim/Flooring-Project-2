@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Projects - Anna's Flooring</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <nav>
+        <h2>Anna's Flooring</h2>
+        <a href="client.html">My Dashboard</a>
+    </nav>
+
+    <section class="services">
+        <h1>My Projects</h1>
+        <p>View and track your flooring requests.</p>
+
+        <a class="btn" href="request.html">+ New Project</a>
+
+        <div id="projectList"></div>
+
+        <p id="message"></p>
+    </section>
+
+    <script>
+
+        function addText(parent, label, value) {
+            const p = document.createElement('p');
+
+            p.textContent = label + ': ' + value;
+
+            parent.appendChild(p);
+        }
+
+        function formatDate(date) {
+            return date ? date.slice(0, 10) : 'Not specified';
+        }
+
+        async function loadProjects() {
+
+            try {
+                const response = await fetch('/api/requests');
+
+                if (response.status === 401) {
+                    window.location.href = 'login.html';
+                    return;
+                }
+
+                if (!response.ok) {
+                    throw new Error('Unable to load projects.');
+                }
+
+                const projects = await response.json();
+
+                const list = document.getElementById('projectList');
+
+                list.innerHTML = '';
+
+                if (projects.length === 0) {
+                    list.textContent = 'You have no project requests yet.';
+                    return;
+                }
+
+                for (const project of projects) {
+
+                    const card = document.createElement('div');
+                    card.className = 'project-card';
+
+                    const heading = document.createElement('h2');
+
+                    heading.textContent =
+                        'Project #' + project.request_id;
+
+                    card.appendChild(heading);
+
+                    addText(card, 'Address', project.service_address);
+
+                    addText(card, 'Budget',
+                        '$' + Number(project.budget).toFixed(2));
+
+                    addText(card, 'Total Area',
+                        project.total_area + ' sq. ft.');
+
+                    addText(card, 'Preferred Start',
+                        formatDate(project.preferred_start_date));
+
+                    addText(card, 'Status', project.status);
+
+                    const button = document.createElement('button');
+
+                    button.className = 'btn';
+                    button.textContent = 'View Details';
+
+                    const details = document.createElement('div');
+
+                    button.onclick = () => {
+                        loadDetails(project.request_id, details);
+                    };
+
+                    const quotesLink = document.createElement('a');
+                    quotesLink.className = 'btn';
+                    quotesLink.href = 'quotes.html#project-' + project.request_id;
+                    quotesLink.textContent = 'Quotes and Request Actions';
+
+                    card.appendChild(button);
+                    card.appendChild(quotesLink);
+                    card.appendChild(details);
+
+                    list.appendChild(card);
+                }
+
+            } catch (error) {
+                document.getElementById('message').textContent =
+                    'Unable to load projects.';
+            }
+        }
+
+        async function loadDetails(id, container) {
+
+            try {
+                const response = await fetch('/api/requests/' + id);
+
+                if (!response.ok) {
+                    throw new Error('Unable to load details.');
+                }
+
+                const data = await response.json();
+
+                container.innerHTML = '';
+
+                const title = document.createElement('h3');
+                title.textContent = 'Room Details';
+                container.appendChild(title);
+
+                for (const room of data.rooms) {
+
+                    const roomCard = document.createElement('div');
+
+                    roomCard.className = 'room-card';
+
+                    addText(roomCard, 'Room', room.room_name);
+
+                    addText(roomCard, 'Flooring', room.product_name);
+
+                    addText(roomCard, 'Area',
+                        room.square_footage + ' sq. ft.');
+
+                    addText(roomCard, 'Current Flooring',
+                        room.current_flooring || 'Not specified');
+
+                    addText(roomCard, 'Removal Required',
+                        room.removal_required ? 'Yes' : 'No');
+
+                    addText(roomCard, 'Installation Pattern',
+                        room.installation_pattern || 'No preference');
+
+                    container.appendChild(roomCard);
+                }
+
+                addText(container, 'Notes',
+                    data.project.notes || 'No additional notes');
+
+                addText(container, 'Preferred End',
+                    formatDate(data.project.preferred_end_date));
+
+                const photoTitle = document.createElement('h3');
+
+                photoTitle.textContent = 'Project Photos';
+                container.appendChild(photoTitle);
+
+                if (data.photos.length === 0) {
+                    addText(container, 'Photos', 'None uploaded');
+                }
+
+                for (const photo of data.photos) {
+
+                    const image = document.createElement('img');
+
+                    image.src = '/api/requests/photos/' +
+                        photo.photo_id + '/view';
+
+                    image.alt = 'Project photo ' + photo.photo_number;
+
+                    image.className = 'project-photo';
+
+                    container.appendChild(image);
+                }
+
+            } catch (error) {
+                container.textContent = 'Unable to load project details.';
+            }
+        }
+
+        loadProjects();
+
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register - Anna's Flooring</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <nav>
+        <h2>Anna's Flooring</h2>
+        <div>
+            <a href="index.html">Home</a>
+            <a href="login.html">Login</a>
+        </div>
+    </nav>
+
+    <div class="form-container">
+        <h1>Create an Account</h1>
+        <p>Register to start your flooring project.</p>
+
+        <form id="registerForm">
+
+            <label for="first_name">First Name</label>
+            <input type="text" id="first_name" autocomplete="given-name" required>
+
+            <label for="last_name">Last Name</label>
+            <input type="text" id="last_name" autocomplete="family-name" required>
+
+            <label for="address">Address</label>
+            <input type="text" id="address" autocomplete="street-address" required>
+
+            <label for="phone">Phone Number</label>
+            <input type="tel" id="phone" autocomplete="tel" required>
+
+            <label for="email">Email</label>
+            <input type="email" id="email" autocomplete="email" required>
+
+            <label for="password">Password</label>
+            <input type="password" id="password" autocomplete="new-password" minlength="6" aria-describedby="password-policy" required>
+            <p id="password-policy">Use at least 6 characters and at most 72 UTF-8 bytes.</p>
+
+            <label for="card_last_four">Demo Credit Card (Last 4 Digits)</label>
+            <input type="text" id="card_last_four"
+                   maxlength="4" pattern="[0-9]{4}" required>
+
+            <button type="submit" class="btn">
+                Create Account
+            </button>
+
+        </form>
+
+        <p id="message" role="status"></p>
+
+        <p>Already have an account?
+            <a href="login.html">Login</a>
+        </p>
+    </div>
+
+    <script>
+        document.getElementById('registerForm')
+            .addEventListener('submit', async (e) => {
+
+            e.preventDefault();
+
+            const data = {
+                first_name: document.getElementById('first_name').value,
+                last_name: document.getElementById('last_name').value,
+                address: document.getElementById('address').value,
+                phone: document.getElementById('phone').value,
+                email: document.getElementById('email').value,
+                password: document.getElementById('password').value,
+                card_last_four: document.getElementById('card_last_four').value
+            };
+
+            try {
+                const response = await fetch('/api/clients/register', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+
+                document.getElementById('message').textContent =
+                    result.message;
+
+                if (response.ok) {
+                    document.getElementById('registerForm').reset();
+                }
+            } catch (error) {
+                document.getElementById('message').textContent =
+                    'Something went wrong. Please try again.';
+            }
+        });
+    </script>
+
+</body>
+</html>

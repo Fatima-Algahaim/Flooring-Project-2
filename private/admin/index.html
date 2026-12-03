@@ -1,0 +1,633 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#17382e">
+    <title>Overview | Flooring Co.</title>
+    <link rel="stylesheet" href="./admin.css">
+    <script src="./products.js" defer></script>
+    <script src="./requests.js" defer></script>
+    <script src="./quoteMath.js" defer></script>
+    <script src="./workflowUI.js" defer></script>
+    <script src="./quotes.js" defer></script>
+    <script src="./orders.js" defer></script>
+    <script src="./billMath.js" defer></script>
+    <script src="./billingUI.js" defer></script>
+    <script src="./billing.js" defer></script>
+    <script src="./disputes.js" defer></script>
+    <script src="./admin.js" defer></script>
+</head>
+<body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <aside class="sidebar" id="admin-sidebar" aria-label="Admin sidebar">
+        <div class="sidebar-header">
+            <a class="brand" href="#overview">
+                <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+                <span>Flooring Co.</span>
+            </a>
+            <button class="icon-button sidebar-close" type="button" aria-label="Close navigation">
+                <span class="close-icon" aria-hidden="true"></span>
+            </button>
+        </div>
+
+        <nav class="sidebar-nav" aria-label="Admin navigation">
+            <a href="#overview" aria-current="page">Overview</a>
+            <a href="#flooring-products">Flooring Products</a>
+            <a href="#project-requests">Project Requests</a>
+            <a href="#quotes-negotiations">Quotes &amp; Negotiations</a>
+            <a href="#installation-orders">Installation Orders</a>
+            <a href="#billing">Billing</a>
+            <a href="#disputes">Disputes</a>
+            <a href="/reports.html" class="analytics-link">Analytics <span>SQL Queries 1–10</span></a>
+        </nav>
+    </aside>
+    <div class="sidebar-backdrop" aria-hidden="true" hidden></div>
+
+    <div class="workspace">
+        <header class="topbar">
+            <div class="topbar-start">
+                <button class="icon-button menu-toggle" type="button" aria-label="Open navigation"
+                    aria-controls="admin-sidebar" aria-expanded="false">
+                    <span class="menu-icon" aria-hidden="true"></span>
+                </button>
+                <span class="workspace-label">Administration</span>
+            </div>
+            <div class="profile">
+                <span class="avatar" aria-hidden="true">AJ</span>
+                <span class="profile-name">Anna Johnson</span>
+                <form action="/api/anna/logout" method="post">
+                    <button class="button button-secondary sign-out" type="submit">Sign Out</button>
+                </form>
+            </div>
+        </header>
+
+        <main id="main-content" class="main-content" tabindex="-1">
+            <h1 id="page-heading" tabindex="-1">Overview</h1>
+
+            <div id="overview-panel">
+                <div id="overview-loading" class="notice loading-notice" role="status">
+                    <span class="spinner" aria-hidden="true"></span>
+                    Loading dashboard data…
+                </div>
+                <div id="overview-error" class="notice error-notice" hidden>
+                    <p role="alert"><strong>Dashboard data couldn’t load.</strong>
+                        Check that the server can connect to MySQL, then try again.</p>
+                    <button id="retry-overview" class="button" type="button">Try again</button>
+                </div>
+
+                <dl class="stats" aria-label="Dashboard summary">
+                    <div class="stat-card">
+                        <dt>Active Flooring Products</dt>
+                        <dd class="stat-value" id="activeProducts">—</dd>
+                        <dd class="stat-detail">Active in the catalog</dd>
+                    </div>
+                    <div class="stat-card">
+                        <dt>Pending Project Requests</dt>
+                        <dd class="stat-value" id="pendingRequests">—</dd>
+                        <dd class="stat-detail">Awaiting review</dd>
+                    </div>
+                    <div class="stat-card">
+                        <dt>Active Installation Orders</dt>
+                        <dd class="stat-value" id="activeOrders">—</dd>
+                        <dd class="stat-detail">Scheduled or in progress</dd>
+                    </div>
+                    <div class="stat-card">
+                        <dt>Outstanding Bills</dt>
+                        <dd class="stat-value" id="outstandingBills">—</dd>
+                        <dd class="stat-detail">Current bills with a balance</dd>
+                    </div>
+                    <div class="stat-card payment-card">
+                        <dt>Total Payments Received</dt>
+                        <dd class="stat-value" id="totalPaymentsReceived">—</dd>
+                        <dd class="stat-detail">All recorded payments</dd>
+                    </div>
+                </dl>
+
+                <section class="requests-card" aria-labelledby="requests-heading" aria-busy="true">
+                    <div class="requests-header">
+                        <h2 id="requests-heading">Recent Project Requests</h2>
+                        <p>Latest five submissions</p>
+                    </div>
+                    <div class="table-scroll" tabindex="0" role="region" aria-label="Recent project requests table">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Request ID</th>
+                                    <th scope="col">Customer name</th>
+                                    <th scope="col">Service address</th>
+                                    <th scope="col">Status</th>
+                                    <th scope="col">Submitted</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recent-requests"></tbody>
+                        </table>
+                    </div>
+                    <p class="table-message" id="requests-message">Retrieving project requests…</p>
+                </section>
+            </div>
+
+            <section id="products-panel" aria-labelledby="page-heading" hidden>
+                <p class="product-intro">Manage flooring specifications, pricing, and availability for new projects.</p>
+
+                <dl class="product-stats" aria-label="Product totals">
+                    <div class="stat-card">
+                        <dt>Total products</dt>
+                        <dd class="stat-value" id="products-total">—</dd>
+                    </div>
+                    <div class="stat-card">
+                        <dt>Active products</dt>
+                        <dd class="stat-value" id="products-active">—</dd>
+                    </div>
+                    <div class="stat-card">
+                        <dt>Inactive products</dt>
+                        <dd class="stat-value" id="products-inactive">—</dd>
+                    </div>
+                </dl>
+
+                <p class="notice" id="product-feedback" role="status" hidden></p>
+                <div class="notice error-notice" id="products-error" hidden>
+                    <p id="products-error-message" role="alert"></p>
+                    <button class="button" id="products-retry" type="button">Try again</button>
+                </div>
+
+                <section class="requests-card" aria-labelledby="catalog-heading">
+                    <div class="requests-header catalog-header">
+                        <h2 id="catalog-heading">Product catalog</h2>
+                        <button class="button" id="add-product" type="button">Add Product</button>
+                    </div>
+
+                    <form class="catalog-filters" id="product-filters" role="search" aria-label="Filter products">
+                        <label class="product-field">Search products
+                            <input type="search" id="product-search" maxlength="100" placeholder="Name, brand, or material">
+                        </label>
+                        <label class="product-field">Category
+                            <select id="product-category"><option value="">All categories</option></select>
+                        </label>
+                        <label class="product-field">Status
+                            <select id="product-status">
+                                <option value="all">All statuses</option>
+                                <option value="active">Active</option>
+                                <option value="inactive">Inactive</option>
+                            </select>
+                        </label>
+                    </form>
+
+                    <p id="product-scroll-hint" class="product-scroll-hint">Scroll the table to see all columns and actions.</p>
+                    <div class="table-scroll" tabindex="0" role="region" aria-label="Product catalog table"
+                        aria-describedby="product-scroll-hint">
+                        <table class="product-table" aria-busy="true">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Product name</th>
+                                    <th scope="col">Category</th>
+                                    <th scope="col">Brand</th>
+                                    <th scope="col">Material</th>
+                                    <th scope="col">Color</th>
+                                    <th scope="col">Unit price</th>
+                                    <th scope="col">Pricing unit</th>
+                                    <th scope="col">Coverage per box</th>
+                                    <th scope="col">Status</th>
+                                    <th scope="col">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="product-rows"></tbody>
+                        </table>
+                    </div>
+                    <p class="table-message" id="products-message" role="status">Loading products…</p>
+                </section>
+
+                <dialog class="product-dialog" id="product-editor" aria-labelledby="product-editor-heading">
+                    <form id="product-form">
+                        <h2 id="product-editor-heading">Add Product</h2>
+                        <p id="product-editor-loading" role="status" hidden>Loading product details…</p>
+                        <p id="product-form-error" class="notice error-notice" role="alert" hidden></p>
+                        <fieldset class="product-form-fields" id="product-form-fields" aria-label="Product details">
+                            <label class="product-field">Product name <span class="field-required">(required)</span>
+                                <input name="productName" required maxlength="100" autofocus>
+                            </label>
+                            <label class="product-field">Category <span class="field-required">(required)</span>
+                                <input name="category" required maxlength="50" list="product-categories">
+                            </label>
+                            <label class="product-field">Brand
+                                <input name="brand" maxlength="100">
+                            </label>
+                            <label class="product-field">Material/style
+                                <input name="material" maxlength="100">
+                            </label>
+                            <label class="product-field">Color
+                                <input name="color" maxlength="50">
+                            </label>
+                            <label class="product-field">Dimensions
+                                <input name="dimensions" maxlength="100" placeholder="e.g. 6 × 48 in">
+                            </label>
+                            <label class="product-field">Unit price (USD) <span class="field-required">(required)</span>
+                                <input name="unitPrice" type="number" required min="0" max="99999999.99" step="0.01">
+                            </label>
+                            <label class="product-field">Pricing unit
+                                <input name="pricingUnit" maxlength="30" list="pricing-units" value="sqft" aria-describedby="unit-help">
+                                <small id="unit-help">Square foot (sqft), box, piece, or a custom unit.</small>
+                            </label>
+                            <label class="product-field">Coverage per box/package (sq ft)
+                                <input name="coveragePerBox" type="number" min="0.01" max="99999999.99" step="0.01">
+                            </label>
+                            <label class="product-field product-description">Description
+                                <textarea name="description" rows="3" maxlength="65535"></textarea>
+                            </label>
+                        </fieldset>
+                        <div class="product-dialog-actions">
+                            <button class="button button-secondary" id="cancel-product" type="button">Cancel</button>
+                            <button class="button" id="save-product" type="submit">Save product</button>
+                        </div>
+                    </form>
+                    <datalist id="product-categories"></datalist>
+                    <datalist id="pricing-units">
+                        <option value="sqft" label="Square foot"></option>
+                        <option value="box" label="Box"></option>
+                        <option value="piece" label="Piece"></option>
+                    </datalist>
+                </dialog>
+
+                <dialog class="product-dialog product-confirm" id="product-status-dialog" aria-labelledby="product-status-heading"
+                    aria-describedby="product-status-details">
+                    <h2 id="product-status-heading"></h2>
+                    <p id="product-status-details"></p>
+                    <p id="product-status-error" class="notice error-notice" role="alert" hidden></p>
+                    <div class="product-dialog-actions">
+                        <button class="button button-secondary" id="cancel-product-status" type="button" autofocus>Cancel</button>
+                        <button class="button" id="confirm-product-status" type="button"></button>
+                    </div>
+                </dialog>
+            </section>
+
+            <section id="project-requests-panel" aria-labelledby="page-heading" hidden>
+                <p class="request-intro">Review customer submissions, room measurements, and requested flooring.</p>
+
+                <dl class="stats request-stats" aria-label="Project request totals">
+                    <div class="stat-card"><dt>Total requests</dt><dd class="stat-value" id="request-total">—</dd></div>
+                    <div class="stat-card"><dt>Pending requests</dt><dd class="stat-value" id="request-pending">—</dd></div>
+                    <div class="stat-card"><dt>Quoted requests</dt><dd class="stat-value" id="request-quoted">—</dd></div>
+                    <div class="stat-card"><dt>Accepted requests</dt><dd class="stat-value" id="request-accepted">—</dd></div>
+                    <div class="stat-card"><dt>Rejected or canceled</dt><dd class="stat-value" id="request-closed">—</dd></div>
+                </dl>
+
+                <p class="notice" id="request-feedback" role="status" hidden></p>
+                <div class="notice error-notice" id="request-list-error" hidden>
+                    <p id="request-list-error-message" role="alert"></p>
+                    <button class="button" id="retry-requests" type="button">Try again</button>
+                </div>
+
+                <section class="requests-card" aria-labelledby="request-list-heading">
+                    <div class="requests-header"><h2 id="request-list-heading">Request queue</h2></div>
+                    <form class="catalog-filters request-filters" id="request-filters" role="search" aria-label="Filter project requests">
+                        <label class="product-field">Search requests
+                            <input type="search" id="request-search" maxlength="255" placeholder="Customer, email, address, or request ID">
+                        </label>
+                        <label class="product-field">Status
+                            <select id="request-filter-status">
+                                <option value="all">All statuses</option>
+                                <option value="pending">Pending</option>
+                                <option value="quoted">Quoted</option>
+                                <option value="negotiating">Negotiating</option>
+                                <option value="accepted">Accepted</option>
+                                <option value="rejected">Rejected</option>
+                                <option value="canceled">Canceled</option>
+                            </select>
+                        </label>
+                    </form>
+                    <p class="product-scroll-hint" id="request-scroll-hint">Scroll the table to see all columns and actions.</p>
+                    <div class="table-scroll" tabindex="0" role="region" aria-label="Project request queue" aria-describedby="request-scroll-hint">
+                        <table class="request-table" aria-busy="true">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Request ID</th>
+                                    <th scope="col">Customer</th>
+                                    <th scope="col">Service address</th>
+                                    <th scope="col">Rooms</th>
+                                    <th scope="col">Total sq ft</th>
+                                    <th scope="col">Budget</th>
+                                    <th scope="col">Preferred installation</th>
+                                    <th scope="col">Submitted</th>
+                                    <th scope="col">Status</th>
+                                    <th scope="col">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="request-list-rows"></tbody>
+                        </table>
+                    </div>
+                    <div class="request-pagination">
+                        <p id="request-list-message" role="status">Loading project requests…</p>
+                        <nav aria-label="Request pages" id="request-pages" hidden>
+                            <button class="button button-secondary" id="previous-request-page" type="button">Previous</button>
+                            <button class="button button-secondary" id="next-request-page" type="button">Next</button>
+                        </nav>
+                    </div>
+                </section>
+
+                <dialog class="product-dialog request-detail-dialog" id="request-detail" aria-labelledby="request-detail-heading">
+                    <div class="request-dialog-header">
+                        <h2 id="request-detail-heading">Request details</h2>
+                        <button class="button button-secondary" id="close-request-detail" type="button" autofocus>Close</button>
+                    </div>
+                    <p id="request-detail-loading" role="status">Loading request details…</p>
+                    <div class="notice error-notice" id="request-detail-error" hidden>
+                        <p id="request-detail-error-message" role="alert"></p>
+                        <button class="button" id="retry-request-detail" type="button">Try again</button>
+                    </div>
+                    <div id="request-detail-body" hidden>
+                        <p class="notice" id="request-detail-feedback" role="status" hidden></p>
+                        <div class="request-detail-grid">
+                            <section class="request-detail-card" aria-labelledby="request-customer-heading">
+                                <h3 id="request-customer-heading">Customer information</h3>
+                                <dl class="request-fields" id="request-customer-fields"></dl>
+                            </section>
+                            <section class="request-detail-card" aria-labelledby="request-project-heading">
+                                <h3 id="request-project-heading">Project information</h3>
+                                <dl class="request-fields" id="request-project-fields"></dl>
+                            </section>
+                        </div>
+                        <section class="request-detail-section" aria-labelledby="request-rooms-heading">
+                            <h3 id="request-rooms-heading">Room and flooring details</h3>
+                            <p class="request-room-total" id="request-area-total"></p>
+                            <div class="request-detail-grid" id="request-room-cards"></div>
+                        </section>
+                        <section class="request-detail-section" aria-labelledby="request-photos-heading">
+                            <h3 id="request-photos-heading">Customer photos</h3>
+                            <div class="request-photo-grid" id="request-photos"></div>
+                        </section>
+                        <div class="product-dialog-actions">
+                            <button class="button button-secondary" id="open-request-quotes" type="button">Quotes &amp; Negotiations</button>
+                            <button class="button request-danger" id="reject-request" type="button" hidden>Reject Request</button>
+                        </div>
+                    </div>
+                </dialog>
+
+                <dialog class="product-dialog product-confirm" id="rejection-dialog" aria-labelledby="rejection-heading">
+                    <form id="rejection-form">
+                        <h2 id="rejection-heading">Reject request?</h2>
+                        <p id="rejection-summary">Your explanation will be saved to the request’s history.</p>
+                        <p class="notice error-notice" id="rejection-error" role="alert" hidden></p>
+                        <label class="product-field request-explanation">Explanation <span class="field-required">(required)</span>
+                            <textarea name="explanation" rows="5" maxlength="4000" required autofocus aria-describedby="rejection-summary"></textarea>
+                        </label>
+                        <div class="product-dialog-actions">
+                            <button class="button button-secondary" id="cancel-rejection" type="button">Cancel</button>
+                            <button class="button request-danger" id="confirm-rejection" type="submit">Confirm rejection</button>
+                        </div>
+                    </form>
+                </dialog>
+
+                <dialog class="product-dialog request-photo-dialog" id="request-photo-preview" aria-labelledby="request-photo-heading">
+                    <div class="request-dialog-header">
+                        <h2 id="request-photo-heading">Photo preview</h2>
+                        <button class="button button-secondary" id="close-request-photo" type="button" autofocus>Close</button>
+                    </div>
+                    <img id="request-enlarged-photo" alt="">
+                    <p id="request-preview-error" hidden>Photo preview is unavailable.</p>
+                </dialog>
+            </section>
+
+            <section id="quotes-panel" class="workflow-panel" aria-labelledby="page-heading"
+                data-intro="Prepare quotes, review their versions, and respond to customer counterproposals." hidden>
+                <dialog class="product-dialog request-detail-dialog" id="quote-detail" aria-labelledby="quote-detail-title">
+                    <div class="request-dialog-header">
+                        <h2 id="quote-detail-title">Quote details</h2>
+                        <button type="button" class="button button-secondary" id="close-quote" autofocus>Close</button>
+                    </div>
+                    <p id="quote-loading" role="status">Loading quote information…</p>
+                    <p class="notice error-notice" id="quote-detail-error" role="alert" hidden></p>
+                    <p class="notice" id="quote-detail-feedback" role="status" hidden></p>
+                    <div id="quote-detail-content" hidden>
+                        <div class="request-detail-grid" id="quote-request-context"></div>
+                        <section class="request-detail-section" aria-labelledby="quote-version-heading">
+                            <div class="workflow-section-bar">
+                                <h3 id="quote-version-heading">Quote versions</h3>
+                                <button class="button" id="open-quote-editor" type="button" hidden>Create Quote</button>
+                            </div>
+                            <label class="product-field workflow-version" id="quote-version-field">Version
+                                <select id="quote-version"></select>
+                            </label>
+                            <div id="quote-version-content" aria-live="polite"></div>
+                        </section>
+                        <section class="request-detail-section" aria-labelledby="quote-timeline-heading">
+                            <h3 id="quote-timeline-heading">Negotiation history</h3>
+                            <div id="quote-timeline" class="workflow-timeline"></div>
+                            <form id="quote-response-form" class="workflow-response" hidden>
+                                <label class="product-field">Reply as Anna
+                                    <textarea name="message" rows="3" maxlength="4000" required></textarea>
+                                </label>
+                                <label class="product-field">Proposed price (optional)
+                                    <input name="proposedPrice" type="number" step="0.01" min="0">
+                                </label>
+                                <p class="notice error-notice" id="quote-response-error" role="alert" hidden></p>
+                                <p id="quote-response-feedback" role="status" hidden></p>
+                                <button class="button" type="submit">Save Response</button>
+                            </form>
+                        </section>
+                    </div>
+                </dialog>
+                <dialog class="product-dialog request-detail-dialog" id="quote-editor" aria-labelledby="quote-editor-title">
+                    <form id="quote-form">
+                        <div class="request-dialog-header">
+                            <h2 id="quote-editor-title">Create Quote</h2>
+                            <button type="button" class="button button-secondary" id="close-quote-editor">Cancel</button>
+                        </div>
+                        <p class="notice error-notice" id="quote-save-error" role="alert" hidden></p>
+                        <div id="quote-editor-context" class="request-detail-grid"></div>
+                        <fieldset class="product-form-fields workflow-form-block">
+                            <legend>Proposed installation</legend>
+                            <label class="product-field">Start date<input type="date" name="installationDate" required></label>
+                            <label class="product-field">End date<input type="date" name="installationEndDate" required></label>
+                            <label class="product-field product-description">Quote notes (optional)
+                                <textarea name="notes" rows="2" maxlength="4000"></textarea>
+                            </label>
+                        </fieldset>
+                        <section class="request-detail-section" aria-labelledby="quote-lines-heading">
+                            <div class="workflow-section-bar">
+                                <h3 id="quote-lines-heading">Quote line items</h3>
+                                <button class="button button-secondary" type="button" id="add-quote-line">Add Line Item</button>
+                            </div>
+                            <div id="quote-lines" class="workflow-line-list"></div>
+                        </section>
+                        <section class="request-detail-section" aria-labelledby="quote-preview-heading">
+                            <h3 id="quote-preview-heading">Quote totals</h3>
+                            <div id="quote-preview" class="workflow-totals" aria-live="polite"></div>
+                        </section>
+                        <fieldset class="product-form-fields workflow-form-block" id="quote-revision-response">
+                            <legend>Negotiation response (optional)</legend>
+                            <label class="product-field product-description">Message to customer
+                                <textarea name="responseMessage" rows="2" maxlength="4000"></textarea>
+                            </label>
+                            <label class="product-field">Proposed price<input type="number" name="responsePrice" min="0" step="0.01"></label>
+                        </fieldset>
+                        <div class="product-dialog-actions">
+                            <button class="button" id="save-quote" type="submit">Save Quote</button>
+                        </div>
+                    </form>
+                </dialog>
+            </section>
+
+            <section id="orders-panel" class="workflow-panel" aria-labelledby="page-heading"
+                data-intro="Schedule accepted projects, track installation, and record actual flooring use." hidden>
+                <dialog class="product-dialog request-detail-dialog" id="order-detail" aria-labelledby="order-detail-title">
+                    <div class="request-dialog-header">
+                        <h2 id="order-detail-title">Installation order</h2>
+                        <button type="button" class="button button-secondary" id="close-order" autofocus>Close</button>
+                    </div>
+                    <p id="order-loading" role="status">Loading order information…</p>
+                    <p class="notice error-notice" id="order-detail-error" role="alert" hidden></p>
+                    <p class="notice" id="order-detail-feedback" role="status" hidden></p>
+                    <div id="order-detail-content" hidden></div>
+                </dialog>
+                <dialog class="product-dialog workflow-order-action" id="order-action" aria-labelledby="order-action-title">
+                    <form id="order-action-form">
+                        <div class="request-dialog-header">
+                            <h2 id="order-action-title">Update installation order</h2>
+                            <button type="button" class="button button-secondary" id="cancel-order-action">Cancel</button>
+                        </div>
+                        <p class="notice error-notice" id="order-action-error" role="alert" hidden></p>
+                        <div id="order-action-fields"></div>
+                        <div class="product-dialog-actions">
+                            <button type="submit" class="button" id="confirm-order-action">Save</button>
+                        </div>
+                    </form>
+                </dialog>
+            </section>
+
+            <section id="billing-panel" class="workflow-panel" aria-labelledby="page-heading"
+                data-intro="Bill completed installations, track balances, and record customer payments." hidden>
+                <dialog class="product-dialog request-detail-dialog" id="bill-detail" aria-labelledby="bill-detail-title">
+                    <div class="request-dialog-header">
+                        <h2 id="bill-detail-title">Bill details</h2>
+                        <button type="button" class="button button-secondary" id="close-bill-detail" autofocus>Close</button>
+                    </div>
+                    <p id="bill-detail-loading" role="status" hidden>Loading bill information…</p>
+                    <p id="bill-detail-error" class="notice error-notice" role="alert" hidden></p>
+                    <p id="bill-detail-feedback" class="notice" role="status" hidden></p>
+                    <div id="bill-detail-content" hidden></div>
+                </dialog>
+
+                <dialog class="product-dialog request-detail-dialog" id="bill-editor" aria-labelledby="bill-editor-title">
+                    <form id="bill-form">
+                        <div class="request-dialog-header">
+                            <h2 id="bill-editor-title">Create Bill</h2>
+                            <button type="button" class="button button-secondary" id="cancel-bill-editor">Cancel</button>
+                        </div>
+                        <p id="bill-editor-loading" role="status" hidden>Loading completed orders…</p>
+                        <p id="bill-editor-error" class="notice error-notice" role="alert" hidden></p>
+                        <label id="bill-order-field" class="product-field workflow-version">Completed installation order
+                            <select id="bill-order-select" name="orderId" required></select>
+                        </label>
+                        <div id="bill-editor-content" hidden>
+                            <div id="bill-editor-context" class="request-detail-grid"></div>
+                            <fieldset class="product-form-fields workflow-form-block">
+                                <legend>Bill details</legend>
+                                <label class="product-field">Due date (optional)<input type="date" name="dueDate"></label>
+                                <label class="product-field product-description">Bill notes (optional)
+                                    <textarea name="notes" rows="2" maxlength="4000"></textarea>
+                                </label>
+                            </fieldset>
+                            <div class="workflow-section-bar">
+                                <h3>Itemized charges</h3>
+                                <button type="button" class="button button-secondary" id="add-bill-item" hidden>Add Charge</button>
+                            </div>
+                            <div id="bill-editor-items" class="workflow-line-list"></div>
+                            <div id="bill-editor-totals" class="workflow-totals" aria-live="polite"></div>
+                        </div>
+                        <div class="product-dialog-actions">
+                            <button type="submit" id="save-bill" class="button" disabled>Create Bill</button>
+                        </div>
+                    </form>
+                </dialog>
+
+                <dialog class="product-dialog product-confirm" id="payment-editor" aria-labelledby="payment-editor-title">
+                    <form id="payment-form">
+                        <div class="request-dialog-header">
+                            <h2 id="payment-editor-title">Record Full Payment</h2>
+                            <button type="button" class="button button-secondary" id="cancel-payment">Cancel</button>
+                        </div>
+                        <p id="payment-balance" class="request-room-total"></p>
+                        <p id="payment-clock" role="status"></p>
+                        <p id="payment-error" class="notice error-notice" role="alert" hidden></p>
+                        <fieldset class="product-form-fields workflow-form-block">
+                            <legend>Payment received</legend>
+                            <label class="product-field">Full payment amount (USD)<input name="amount" type="number" step="0.01" readonly></label>
+                            <label class="product-field">Payment date<input name="paymentDate" type="date" aria-describedby="payment-clock" required></label>
+                            <label class="product-field">Payment time<input name="paymentTime" type="time" step="1" aria-describedby="payment-clock" required></label>
+                            <label class="product-field product-description">Payment method
+                                <select name="paymentMethod" required>
+                                    <option value="">Choose a method</option>
+                                    <option>Cash</option><option>Check</option><option>Bank Transfer</option><option>Credit Card</option><option>Other</option>
+                                </select>
+                            </label>
+                        </fieldset>
+                        <div class="product-dialog-actions"><button type="submit" class="button" id="save-payment">Record Payment</button></div>
+                    </form>
+                </dialog>
+            </section>
+
+            <section id="disputes-panel" class="workflow-panel" aria-labelledby="page-heading"
+                data-intro="Review billing concerns, reply to customers, and track how each dispute was closed." hidden>
+                <dialog class="product-dialog request-detail-dialog" id="dispute-detail" aria-labelledby="dispute-detail-title">
+                    <div class="request-dialog-header">
+                        <h2 id="dispute-detail-title">Dispute details</h2>
+                        <button type="button" class="button button-secondary" id="close-dispute-detail" autofocus>Close</button>
+                    </div>
+                    <p id="dispute-detail-loading" role="status" hidden>Loading dispute and bill history…</p>
+                    <p id="dispute-detail-error" class="notice error-notice" role="alert" hidden></p>
+                    <p id="dispute-detail-feedback" class="notice" role="status" hidden></p>
+                    <div id="dispute-detail-content" hidden></div>
+                </dialog>
+
+                <dialog class="product-dialog product-confirm" id="dispute-action" aria-labelledby="dispute-action-title">
+                    <form id="dispute-action-form">
+                        <div class="request-dialog-header">
+                            <h2 id="dispute-action-title">Respond to dispute</h2>
+                            <button type="button" class="button button-secondary" id="cancel-dispute-action">Cancel</button>
+                        </div>
+                        <p id="dispute-action-error" class="notice error-notice" role="alert" hidden></p>
+                        <label class="product-field request-explanation" id="dispute-message-field">
+                            <span id="dispute-message-label">Message</span><textarea name="message" rows="5" maxlength="4000" autofocus></textarea>
+                        </label>
+                        <div class="product-dialog-actions">
+                            <button type="submit" class="button" id="save-dispute-action">Save response</button>
+                        </div>
+                    </form>
+                </dialog>
+            </section>
+
+            <template id="workflow-catalog">
+                <p class="request-intro"></p>
+                <dl class="stats request-stats workflow-stats" aria-label="Summary totals"></dl>
+                <p class="notice workflow-feedback" role="status" hidden></p>
+                <div class="notice error-notice workflow-error" hidden>
+                    <p class="workflow-error-message" role="alert"></p><button type="button" class="button workflow-retry">Try again</button>
+                </div>
+                <section class="requests-card">
+                    <div class="requests-header"><h2 class="workflow-catalog-title"></h2></div>
+                    <form class="catalog-filters request-filters workflow-filters" role="search" aria-label="Filter results">
+                        <label class="product-field">Search<input type="search" name="search" maxlength="255"></label>
+                        <label class="product-field">Status<select name="status"><option value="all">All statuses</option></select></label>
+                    </form>
+                    <p class="product-scroll-hint workflow-scroll-hint" hidden>Scroll the table to see all columns.</p>
+                    <div class="table-scroll" tabindex="0" role="region">
+                        <table class="request-table workflow-table" aria-busy="true"><thead></thead><tbody></tbody></table>
+                    </div>
+                    <div class="request-pagination">
+                        <p class="workflow-results" role="status"></p>
+                        <nav aria-label="Result pages" class="workflow-pages" hidden>
+                            <button class="button button-secondary" data-page="previous" type="button">Previous</button>
+                            <button class="button button-secondary" data-page="next" type="button">Next</button>
+                        </nav>
+                    </div>
+                </section>
+            </template>
+
+            <section class="placeholder" id="placeholder-panel" aria-labelledby="placeholder-heading" hidden>
+                <h2 id="placeholder-heading">Planned for a later stage</h2>
+                <a href="#overview">Return to Overview</a>
+            </section>
+        </main>
+    </div>
+</body>
+</html>
