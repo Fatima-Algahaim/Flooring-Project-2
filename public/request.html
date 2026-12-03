@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>New Project - Anna's Flooring</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <nav>
+        <h2>Anna's Flooring</h2>
+        <a href="client.html">My Dashboard</a>
+    </nav>
+
+    <div class="form-container project-form">
+
+        <h1>Request a Flooring Project</h1>
+        <p>Tell us about your space and flooring preferences.</p>
+
+        <form id="requestForm">
+
+            <label>Service Address</label>
+            <input type="text" id="service_address" required>
+
+            <label>Preferred Installation Start Date</label>
+            <input type="date" id="preferred_start_date" required>
+
+            <label>Preferred Installation End Date (Optional)</label>
+            <input type="date" id="preferred_end_date">
+
+            <label>Proposed Budget ($)</label>
+            <input type="number" id="budget" min="0"
+                   step="0.01" required>
+
+            <h2>Rooms and Flooring</h2>
+
+            <div id="rooms"></div>
+
+            <button type="button" class="outline-btn"
+                    onclick="addRoom()">
+                + Add Another Room
+            </button>
+
+            <h3>Total Area: <span id="totalArea">0</span> sq. ft.</h3>
+
+            <label>Additional Notes</label>
+            <textarea id="notes" rows="4"></textarea>
+
+            <label>Upload Photos (Optional)</label>
+
+<input type="file" id="photos"
+       accept="image/jpeg,image/png" multiple>
+
+<p style="font-size: 13px; color: #795c43;">
+    Maximum 5 photos. JPG or PNG only.
+    Each photo must be under 5 MB.
+</p>
+
+            <button type="submit" class="btn" id="submitBtn" disabled>
+                Submit Project Request
+            </button>
+
+        </form>
+
+        <p id="message"></p>
+
+    </div>
+
+    <script>
+
+        let products = [];
+
+        async function initialize() {
+            try {
+                const account = await fetch('/api/clients/me');
+
+                if (!account.ok) {
+                    window.location.href = 'login.html';
+                    return;
+                }
+
+                const response = await fetch('/api/requests/products');
+
+                if (!response.ok) {
+                    throw new Error('Unable to load flooring products.');
+                }
+
+                products = await response.json();
+
+                if (products.length === 0) {
+                    throw new Error('No flooring products available.');
+                }
+
+                addRoom();
+                document.getElementById('submitBtn').disabled = false;
+
+            } catch (error) {
+                document.getElementById('message').textContent =
+                    error.message;
+            }
+        }
+
+        function addRoom() {
+
+            const room = document.createElement('div');
+            room.className = 'room-card';
+
+            room.innerHTML = `
+                <h3 class="room-title">Room</h3>
+
+                <label>Room Name</label>
+                <input class="room_name" type="text"
+                       placeholder="Living room, kitchen, etc." required>
+
+                <label>Flooring Product</label>
+                <select class="product_id" required></select>
+
+                <label>How will you enter the room size?</label>
+                <select class="measurement" onchange="changeMeasurement(this)">
+                    <option value="dimensions">Length and Width</option>
+                    <option value="area">Total Square Footage</option>
+                </select>
+
+                <div class="dimensions">
+                    <label>Length (ft)</label>
+                    <input type="number" class="length"
+                           min="0.01" step="0.01"
+                           oninput="calculateArea()" required>
+
+                    <label>Width (ft)</label>
+                    <input type="number" class="width"
+                           min="0.01" step="0.01"
+                           oninput="calculateArea()" required>
+                </div>
+
+                <div class="area-input" hidden>
+                    <label>Square Footage</label>
+                    <input type="number" class="square_footage"
+                           min="0.01" step="0.01"
+                           oninput="calculateArea()" disabled>
+                </div>
+
+                <p>Room Area: <strong class="room-area">0</strong> sq. ft.</p>
+
+                <label>Current Flooring (Optional)</label>
+                <input type="text" class="current_flooring">
+
+                <label class="checkbox-row">
+                    <input type="checkbox" class="removal_required">
+                    Remove existing flooring
+                </label>
+
+                <label>Installation Pattern</label>
+                <select class="installation_pattern">
+                    <option value="">No preference</option>
+                    <option>Straight installation</option>
+                    <option>Diagonal tile</option>
+                    <option>Herringbone</option>
+                    <option>Other</option>
+                </select>
+
+                <button type="button" class="remove-btn"
+                        onclick="removeRoom(this)">
+                    Remove Room
+                </button>
+            `;
+
+            const select = room.querySelector('.product_id');
+
+            products.forEach(product => {
+                const option = document.createElement('option');
+
+                option.value = product.product_id;
+
+                option.textContent =
+                    product.product_name + ' - $' +
+                    product.unit_price + '/' +
+                    product.pricing_unit;
+
+                select.appendChild(option);
+            });
+
+            document.getElementById('rooms').appendChild(room);
+
+            calculateArea();
+        }
+
+        function changeMeasurement(select) {
+
+            const room = select.closest('.room-card');
+
+            const dimensions = room.querySelector('.dimensions');
+            const areaInput = room.querySelector('.area-input');
+
+            const useDimensions = select.value === 'dimensions';
+
+            dimensions.hidden = !useDimensions;
+            areaInput.hidden = useDimensions;
+
+            room.querySelectorAll('.dimensions input').forEach(input => {
+                input.disabled = !useDimensions;
+                input.required = useDimensions;
+            });
+
+            const sqft = room.querySelector('.square_footage');
+
+            sqft.disabled = useDimensions;
+            sqft.required = !useDimensions;
+
+            calculateArea();
+        }
+
+        function removeRoom(button) {
+
+            const rooms = document.querySelectorAll('.room-card');
+
+            if (rooms.length === 1) {
+                alert('You must include at least one room.');
+                return;
+            }
+
+            button.closest('.room-card').remove();
+
+            calculateArea();
+        }
+
+        function getRoomArea(room) {
+
+            if (room.querySelector('.measurement').value === 'area') {
+                return Number(room.querySelector('.square_footage').value);
+            }
+
+            const length = Number(room.querySelector('.length').value);
+            const width = Number(room.querySelector('.width').value);
+
+            return length * width;
+        }
+
+        function calculateArea() {
+
+            let total = 0;
+
+            document.querySelectorAll('.room-card').forEach((room, index) => {
+
+                const area = getRoomArea(room);
+
+                room.querySelector('.room-title').textContent =
+                    'Room ' + (index + 1);
+
+                room.querySelector('.room-area').textContent =
+                    area.toFixed(2);
+
+                total += area;
+            });
+
+            document.getElementById('totalArea').textContent =
+                total.toFixed(2);
+        }
+
+        document.getElementById('requestForm')
+            .addEventListener('submit', async (e) => {
+
+            e.preventDefault();
+
+            const rooms = [];
+
+            document.querySelectorAll('.room-card').forEach(room => {
+
+                const useDimensions =
+                    room.querySelector('.measurement').value === 'dimensions';
+
+                rooms.push({
+                    room_name: room.querySelector('.room_name').value,
+                    product_id: room.querySelector('.product_id').value,
+                    length: useDimensions
+                        ? room.querySelector('.length').value : null,
+                    width: useDimensions
+                        ? room.querySelector('.width').value : null,
+                    square_footage: getRoomArea(room),
+                    current_flooring: room.querySelector('.current_flooring').value,
+                    removal_required: room.querySelector('.removal_required').checked,
+                    installation_pattern: room.querySelector('.installation_pattern').value
+                });
+            });
+
+            const data = {
+                service_address: document.getElementById('service_address').value,
+                preferred_start_date: document.getElementById('preferred_start_date').value,
+                preferred_end_date: document.getElementById('preferred_end_date').value,
+                budget: document.getElementById('budget').value,
+                notes: document.getElementById('notes').value,
+                rooms: rooms
+            };
+
+            const photos = document.getElementById('photos').files;
+
+if (photos.length > 5) {
+    document.getElementById('message').textContent =
+        'You can only upload up to 5 photos.';
+    return;
+}
+
+for (const photo of photos) {
+    if (photo.size > 5 * 1024 * 1024 ||
+        !['image/jpeg', 'image/png'].includes(photo.type)) {
+        document.getElementById('message').textContent =
+            'Use JPG or PNG photos under 5 MB.';
+        return;
+    }
+}
+
+            const button = document.getElementById('submitBtn');
+            button.disabled = true;
+
+            try {
+
+                const response = await fetch('/api/requests', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+
+                document.getElementById('message').textContent =
+                    result.message;
+
+                if (response.ok) {
+    let message = result.message;
+
+    if (photos.length > 0) {
+        const formData = new FormData();
+
+        for (const photo of photos) {
+            formData.append('photos', photo);
+        }
+
+        try {
+            const uploadResponse = await fetch(
+                '/api/requests/' + result.request_id + '/photos',
+                {
+                    method: 'POST',
+                    body: formData
+                }
+            );
+
+            if (uploadResponse.ok) {
+                message += ' Photos uploaded successfully!';
+            } else {
+                message += ' Request saved, but photo upload failed.';
+            }
+
+        } catch (error) {
+            message += ' Request saved, but photo upload failed.';
+        }
+    }
+
+    document.getElementById('requestForm').reset();
+    document.getElementById('rooms').innerHTML = '';
+    addRoom();
+
+    document.getElementById('message').textContent = message;
+}
+
+                if (response.status === 401) {
+                    window.location.href = 'login.html';
+                }
+
+            } catch (error) {
+
+                document.getElementById('message').textContent =
+                    'Unable to submit request.';
+
+            } finally {
+                button.disabled = false;
+            }
+
+        });
+
+        initialize();
+
+    </script>
+
+</body>
+</html>

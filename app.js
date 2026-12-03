@@ -23,6 +23,7 @@ app.use(session({
 app.use(express.static('public'));
 
 app.use('/api/clients', require('./routes/clients'));
+app.use('/api/requests', require('./routes/requests'));
 
 app.get('/test', async (req, res) => {
     try {
